@@ -971,6 +971,26 @@ class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-[#f8f6ff] border border-[#ddd6fe
 <button id="btnDeleteApiKey" type="button" class="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-extrabold text-sm active:scale-95 cursor-pointer shrink-0">Sil</button>
 </div>
 
+<div class="flex flex-col gap-1">
+<span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748b]">🔍 Google Görseller (Serper.dev API)</span>
+<div class="flex items-center gap-2">
+<input id="inputSerperKey" type="password" autocomplete="off" spellcheck="false" placeholder="Serper.dev anahtarı (2.500 ücretsiz)"
+class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#f8f6ff] border border-[#ddd6fe] focus:border-[#7c3aed] focus:bg-white outline-none text-xs font-bold text-[#1e1b4b]" />
+<button id="btnSaveSerperKey" type="button" class="px-3 py-2 rounded-xl bg-[#6c2bd9] hover:bg-[#5b21b6] text-white font-extrabold text-xs active:scale-95 cursor-pointer shrink-0">Kaydet</button>
+<button id="btnDeleteSerperKey" type="button" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-extrabold text-xs active:scale-95 cursor-pointer shrink-0">Sil</button>
+</div>
+</div>
+
+<div class="flex flex-col gap-1">
+<span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#64748b]">📸 Yedek Fotoğraf (Pixabay API)</span>
+<div class="flex items-center gap-2">
+<input id="inputPixabayKey" type="password" autocomplete="off" spellcheck="false" placeholder="Pixabay ücretsiz API anahtarı"
+class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#f8f6ff] border border-[#ddd6fe] focus:border-[#7c3aed] focus:bg-white outline-none text-xs font-bold text-[#1e1b4b]" />
+<button id="btnSavePixabayKey" type="button" class="px-3 py-2 rounded-xl bg-[#6c2bd9] hover:bg-[#5b21b6] text-white font-extrabold text-xs active:scale-95 cursor-pointer shrink-0">Kaydet</button>
+<button id="btnDeletePixabayKey" type="button" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-extrabold text-xs active:scale-95 cursor-pointer shrink-0">Sil</button>
+</div>
+</div>
+
 <div class="flex items-center justify-between rounded-xl bg-[#f8f6ff] border border-[#eae2ff] px-3 py-2">
 <span class="text-xs font-extrabold text-[#1e1b4b]">Görsel Eşleştirme AI Görselleri</span>
 <button id="btnToggleAiImages" type="button"
@@ -988,6 +1008,7 @@ Açık
 </button>
 </div>
 </div>
+<p id="photoSourceStatus" class="text-[10.5px] font-bold text-[#6c2bd9] leading-snug">Görsel Kaynağı: Anahtar girilmedi (SVG/yedek)</p>
 </div>
 </div>
 
@@ -1415,6 +1436,8 @@ try { window.localStorage.removeItem(k); } catch (e) {}
 }
 
 var LS_API_KEY = 'novma_gemini_api_key';
+var LS_SERPER_KEY = 'novma_serper_api_key';
+var LS_PIXABAY_KEY = 'novma_pixabay_api_key';
 var LS_AI_IMAGES = 'novma_ai_images_enabled';
 var LS_KNOWN_LIBRARY = 'novma_known_words_library_v1';
 var LS_REWARD_ENABLED = 'novma_reward_enabled';
@@ -1620,52 +1643,54 @@ var DEFAULT_WORDS = [
 ];
 
 // =====================================================================
-// 5. INDEXEDDB REAL PHOTO & AI IMAGE MATCH PIPELINE (SVG FALLBACK)
+// 5. HYBRID REAL PHOTO PIPELINE (SERPER GOOGLE IMAGES -> PIXABAY -> FALLBACK)
 // =====================================================================
 var ImageMatchPipeline = (function() {
-var DB_NAME = 'novma_image_cache_v3';
+var DB_NAME = 'novma_image_cache_v4';
 var STORE_NAME = 'images';
+var PIXABAY_TTL_MS = 20 * 60 * 60 * 1000;
 var dbPromise = null;
 var memCache = new Map();
+var candidateMap = new Map();
 var failedKeys = new Set();
-var bingTriedKeys = new Set();
-var queue = [];
 var pendingKeys = new Set();
 var waitingCallbacks = new Map();
-var activeCount = 0;
-var batchInFlight = false;
+var fetchQueue = [];
+var activeFetchCount = 0;
+var serperFailedKey = '';
+var pixabayFailedKey = '';
 
 var PHOTO_QUERY_HINTS = {
-'sofa': 'modern sofa living room photo',
-'armchair': 'modern armchair living room photo',
-'coffee table': 'modern wooden coffee table living room photo',
-'curtain': 'modern window curtain living room photo',
-'rug': 'modern woven area rug living room photo',
-'bookshelf': 'modern wooden bookshelf with books photo',
-'refrigerator': 'modern stainless steel refrigerator kitchen photo',
-'stove': 'modern kitchen gas stove cooker photo',
-'oven': 'modern built in kitchen oven photo',
-'faucet': 'modern kitchen sink faucet chrome photo',
-'dishwasher': 'modern kitchen dishwasher appliance photo',
-'frying pan': 'stainless steel frying pan kitchen photo',
-'pot': 'stainless cooking pot with lid kitchen photo',
-'cutting board': 'wooden cutting board kitchen photo',
-'duvet': 'modern bed duvet comforter bedroom photo',
-'wardrobe': 'modern bedroom wardrobe closet photo',
-'dresser': 'modern wooden bedroom dresser drawers photo',
-'nightstand': 'modern bedroom nightstand bedside table photo',
-'laundry basket': 'modern woven laundry basket clothes photo',
-'bathtub': 'modern white bathroom bathtub photo',
-'towel': 'folded bath towels bathroom photo',
-'washing machine': 'modern front load washing machine photo',
-'vacuum cleaner': 'modern cordless vacuum cleaner home photo',
-'broom': 'wooden sweeping broom floor cleaning photo',
-'iron': 'clothes steam iron appliance photo',
-'pillow': 'soft bed pillow bedroom photo',
-'lamp': 'modern bedside table lamp photo',
-'mirror': 'modern wall mirror bathroom photo',
-'microwave': 'modern kitchen microwave oven photo',
-'trash can': 'modern kitchen trash can bin photo'
+'sofa': 'modern sofa living room',
+'armchair': 'armchair living room furniture',
+'coffee table': 'wooden coffee table living room',
+'curtain': 'window curtain living room',
+'rug': 'area rug living room floor',
+'bookshelf': 'wooden bookshelf books',
+'refrigerator': 'kitchen refrigerator fridge',
+'stove': 'kitchen gas stove cooker',
+'oven': 'kitchen built in oven',
+'faucet': 'kitchen sink faucet',
+'dishwasher': 'kitchen dishwasher appliance',
+'frying pan': 'frying pan skillet',
+'pot': 'stainless cooking pot lid',
+'cutting board': 'wooden cutting board kitchen',
+'duvet': 'bed duvet comforter bedroom',
+'wardrobe': 'bedroom wardrobe closet',
+'dresser': 'wooden chest of drawers dresser',
+'nightstand': 'bedroom nightstand bedside table',
+'laundry basket': 'laundry basket clothes',
+'bathtub': 'modern bathroom bathtub',
+'towel': 'folded bath towels',
+'washing machine': 'front load washing machine',
+'vacuum cleaner': 'vacuum cleaner home cleaning',
+'broom': 'wooden sweeping broom',
+'iron': 'clothes steam iron',
+'pillow': 'bed pillow cushion',
+'lamp': 'table lamp bedroom',
+'mirror': 'wall mirror frame',
+'microwave': 'microwave oven kitchen counter',
+'trash can': 'kitchen trash can waste bin'
 };
 
 var WIKI_TITLE_HINTS = {
@@ -1683,37 +1708,41 @@ var WIKI_TITLE_HINTS = {
 'bookshelf': 'Bookcase'
 };
 
+var BLOCKED_DOMAINS = /(shutterstock|istockphoto|gettyimages|alamy|dreamstime|123rf|vecteezy|depositphotos|bigstockphoto|stock\.adobe|adobe\.com|pngtree|cleanpng|clipart|freepik|canva|etsy|redbubble|zazzle|teepublic|vectorstock|pixtastock|pluspng|vhv\.rs|kindpng|hiclipart|nicepng|pngegg|pngwing)/i;
+var BLOCKED_TITLE_RE = /\b(vector|clipart|illustration|drawing|sketch|icon|logo|silhouette|coloring|cartoon|meme|ornament|repair|plumber|manual|diagram|chart|template|font|sticker|wallpaper|transparent|cutout|watermark|dimensions|size chart|how to fix|schematic|blueprint|badge|repair service|coupon|flyer)\b/i;
 var BAD_FILE_RE = /\b(icon|logo|symbol|flag|wiki|commons-logo|question|edit|disambig|padlock|crystal|ambox|folder|diagram|schema|map|coat[ _]of[ _]arms|seal|emblem|arrow|button|badge|signature|autograph|chart|graph|placeholder)\b/i;
+var SKIP_CATEGORIES = { word: 1, vocab: 1, general: 1, other: 1, everyday: 1, common: 1, basic: 1 };
 
 function normalizeKey(word) {
 return String(word || '').toLowerCase().trim();
 }
 
-function buildBingPhotoUrl(card) {
-if (!card || !card.word) return '';
-var key = normalizeKey(card.word);
-var q = PHOTO_QUERY_HINTS[key] || '';
-if (!q) {
-var baseWord = String(card.word || '').split('/')[0].replace(/\(.*?\)/g, '').trim();
-var rawPrompt = String(card.imagePrompt || '')
-.replace(/\b(white background|isolated|studio photo|studio|minimalist|no text|vector|illustration|cartoon|clipart|drawing|3d render|icon|flat design)\b/gi, ' ')
-.replace(/\s+/g, ' ')
-.trim();
-if (rawPrompt && rawPrompt.length <= 64) {
-q = rawPrompt.toLowerCase().indexOf('photo') !== -1 ? rawPrompt : (rawPrompt + ' photo');
-} else {
-var cat = String(card.category || '').toLowerCase().trim();
-var catPart = (cat && cat.length <= 14 && cat !== 'word' && baseWord.toLowerCase().indexOf(cat) === -1) ? (' ' + cat) : '';
-q = 'modern ' + baseWord + catPart + ' photo';
-}
-}
-return 'https://tse1.mm.bing.net/th?q=' + encodeURIComponent(q) + '&w=500&h=500&c=7&rs=1&p=0';
+function getBaseWord(word) {
+return String(word || '').split('/')[0].replace(/\(.*?\)/g, '').trim();
 }
 
-function resolveWikiTitle(word) {
-var key = normalizeKey(word);
-if (WIKI_TITLE_HINTS[key]) return WIKI_TITLE_HINTS[key];
-return String(word || '').split('/')[0].replace(/\(.*?\)/g, '').trim();
+function buildSearchQuery(card) {
+if (!card || !card.word) return '';
+var key = normalizeKey(card.word);
+if (PHOTO_QUERY_HINTS[key]) return PHOTO_QUERY_HINTS[key];
+var base = getBaseWord(card.word);
+var cat = String(card.category || '').toLowerCase().trim();
+if (cat && cat.length <= 14 && !SKIP_CATEGORIES[cat] && base.toLowerCase().indexOf(cat) === -1 && base.split(/\s+/).length <= 2) {
+return base + ' ' + cat;
+}
+return base;
+}
+
+function isEntryFresh(entry) {
+if (!entry) return false;
+if (typeof entry === 'string') return /^https:|^data:image\//.test(entry);
+if (!entry.url) return false;
+if (entry.src === 'pixabay' && entry.ts && (Date.now() - entry.ts > PIXABAY_TTL_MS)) return false;
+return true;
+}
+
+function entryUrl(entry) {
+return typeof entry === 'string' ? entry : (entry && entry.url) || '';
 }
 
 function getDb() {
@@ -1735,7 +1764,11 @@ return dbPromise;
 
 function getCached(word) {
 var key = normalizeKey(word);
-if (memCache.has(key)) return Promise.resolve(memCache.get(key));
+if (memCache.has(key)) {
+var me = memCache.get(key);
+if (isEntryFresh(me)) return Promise.resolve(me);
+memCache.delete(key);
+}
 return getDb().then(function(db) {
 if (!db) return null;
 return new Promise(function(resolve) {
@@ -1743,8 +1776,12 @@ try {
 var tx = db.transaction(STORE_NAME, 'readonly');
 var req = tx.objectStore(STORE_NAME).get(key);
 req.onsuccess = function() {
-if (req.result) memCache.set(key, req.result);
-resolve(req.result || null);
+if (req.result && isEntryFresh(req.result)) {
+memCache.set(key, req.result);
+resolve(req.result);
+} else {
+resolve(null);
+}
 };
 req.onerror = function() { resolve(null); };
 } catch (e) { resolve(null); }
@@ -1752,16 +1789,17 @@ req.onerror = function() { resolve(null); };
 });
 }
 
-function setCached(word, url) {
+function setCached(word, url, src) {
 var key = normalizeKey(word);
 if (!url) return Promise.resolve();
-memCache.set(key, url);
+var entry = { url: url, src: src || 'web', ts: Date.now() };
+memCache.set(key, entry);
 failedKeys.delete(key);
 return getDb().then(function(db) {
 if (!db) return;
 try {
 var tx = db.transaction(STORE_NAME, 'readwrite');
-tx.objectStore(STORE_NAME).put(url, key);
+tx.objectStore(STORE_NAME).put(entry, key);
 } catch (e) {}
 });
 }
@@ -1769,7 +1807,6 @@ tx.objectStore(STORE_NAME).put(url, key);
 function evict(word) {
 var key = normalizeKey(word);
 memCache.delete(key);
-failedKeys.add(key);
 return getDb().then(function(db) {
 if (!db) return;
 try {
@@ -1795,8 +1832,10 @@ req.onerror = function() { resolve(memCache.size); };
 
 function clearCache() {
 memCache.clear();
+candidateMap.clear();
 failedKeys.clear();
-bingTriedKeys.clear();
+pendingKeys.clear();
+fetchQueue = [];
 return getDb().then(function(db) {
 if (!db) return;
 return new Promise(function(resolve) {
@@ -1810,24 +1849,53 @@ req.onerror = function() { resolve(); };
 });
 }
 
+function clearFallbackOnly() {
+var toDelete = [];
+memCache.forEach(function(val, key) {
+if (val && typeof val === 'object' && (val.src === 'wiki' || val.src === 'gemini')) toDelete.push(key);
+});
+toDelete.forEach(function(k) { memCache.delete(k); });
+failedKeys.clear();
+return getDb().then(function(db) {
+if (!db) return;
+return new Promise(function(resolve) {
+try {
+var tx = db.transaction(STORE_NAME, 'readwrite');
+var store = tx.objectStore(STORE_NAME);
+var req = store.openCursor();
+req.onsuccess = function(e) {
+var cur = e.target.result;
+if (!cur) { resolve(); return; }
+var v = cur.value;
+if (!v || typeof v === 'string' || v.src === 'wiki' || v.src === 'gemini') {
+cur.delete();
+}
+cur.continue();
+};
+req.onerror = function() { resolve(); };
+} catch (e) { resolve(); }
+});
+});
+}
+
 function addCallback(key, word, cb) {
 if (typeof cb !== 'function') return;
 if (!waitingCallbacks.has(key)) waitingCallbacks.set(key, []);
 waitingCallbacks.get(key).push({ word: word, cb: cb });
 }
 
-function notifyReady(key, url) {
+function notifyReady(key, url, src) {
 var list = waitingCallbacks.get(key);
 if (!list) return;
 waitingCallbacks.delete(key);
 list.forEach(function(item) {
-try { item.cb(url, item.word); } catch (e) {}
+try { item.cb(url, item.word, src); } catch (e) {}
 });
 }
 
 function updateChip() {
 var chip = el('imgAiStatusChip');
-if (chip) chip.classList.toggle('hidden', !batchInFlight && activeCount === 0 && queue.length === 0);
+if (chip) chip.classList.toggle('hidden', activeFetchCount === 0 && fetchQueue.length === 0);
 }
 
 function refreshCacheLabel() {
@@ -1836,6 +1904,160 @@ if (!lbl) return;
 countCached().then(function(cnt) {
 lbl.textContent = 'Önbellek: ' + cnt + ' görsel';
 });
+}
+
+function scoreSerperItem(item, wordTokens) {
+if (!item) return -999;
+var title = String(item.title || '');
+var domain = String(item.domain || item.link || '');
+var thumb = String(item.thumbnailUrl || '');
+var full = String(item.imageUrl || '');
+var chosen = /^https:\/\//.test(thumb) ? thumb : (/^https:\/\//.test(full) ? full : '');
+if (!chosen) return -999;
+if (BLOCKED_DOMAINS.test(domain) || BLOCKED_DOMAINS.test(full)) return -999;
+if (/\.svg(\?|$)|\.gif(\?|$)/i.test(full)) return -999;
+if (BLOCKED_TITLE_RE.test(title)) return -999;
+
+var score = 0;
+var tl = title.toLowerCase();
+var matched = 0;
+for (var i = 0; i < wordTokens.length; i++) {
+if (wordTokens[i].length >= 2 && tl.indexOf(wordTokens[i]) !== -1) matched++;
+}
+score += matched * 20;
+if (matched === 0 && wordTokens.length > 0) score -= 8;
+
+var w = Number(item.imageWidth) || 0;
+var h = Number(item.imageHeight) || 0;
+if (w >= 400 && h >= 400) score += 10;
+else if (w >= 250 && h >= 250) score += 5;
+else if (w > 0 && (w < 180 || h < 180)) score -= 25;
+
+if (w > 0 && h > 0) {
+var ratio = w / h;
+if (ratio >= 0.75 && ratio <= 1.45) score += 10;
+else if (ratio >= 0.55 && ratio <= 1.85) score += 4;
+else score -= 18;
+}
+
+if (/^https:\/\//.test(thumb)) score += 6;
+if (item.position && item.position <= 5) score += (6 - item.position);
+return score;
+}
+
+function getWordTokens(card) {
+return getBaseWord(card.word).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+async function fetchSerperCandidates(card, apiKey) {
+if (!apiKey || apiKey === serperFailedKey) return [];
+var q = buildSearchQuery(card);
+if (!q) return [];
+try {
+var resp = await fetch('https://google.serper.dev/images', {
+method: 'POST',
+headers: {
+'Content-Type': 'application/json',
+'X-API-KEY': apiKey
+},
+body: JSON.stringify({ q: q, num: 12, gl: 'us', hl: 'en' })
+});
+if (!resp.ok) {
+if (resp.status === 401 || resp.status === 403 || resp.status === 400 || resp.status === 429) {
+serperFailedKey = apiKey;
+console.warn('[NOVMA Serper] HTTP ' + resp.status);
+}
+return [];
+}
+var data = await resp.json();
+var imgs = (data && Array.isArray(data.images)) ? data.images : [];
+var tokens = getWordTokens(card);
+var scored = [];
+for (var i = 0; i < imgs.length; i++) {
+var sc = scoreSerperItem(imgs[i], tokens);
+if (sc < -15) continue;
+var url = /^https:\/\//.test(imgs[i].thumbnailUrl || '') ? imgs[i].thumbnailUrl : imgs[i].imageUrl;
+if (url) scored.push({ url: url, score: sc, src: 'serper' });
+}
+scored.sort(function(a, b) { return b.score - a.score; });
+var seen = {};
+var out = [];
+for (var j = 0; j < scored.length && out.length < 4; j++) {
+if (!seen[scored[j].url]) {
+seen[scored[j].url] = true;
+out.push(scored[j]);
+}
+}
+return out;
+} catch (e) {
+console.warn('[NOVMA Serper] error', e && e.message);
+return [];
+}
+}
+
+function scorePixabayHit(hit, wordTokens) {
+if (!hit || !hit.webformatURL) return -999;
+var tags = String(hit.tags || '').toLowerCase();
+if (/\b(illustration|vector|drawing|clipart|icon|logo|cartoon|3d render|wallpaper)\b/.test(tags)) return -999;
+var score = 0;
+var matched = 0;
+for (var i = 0; i < wordTokens.length; i++) {
+if (wordTokens[i].length >= 2 && tags.indexOf(wordTokens[i]) !== -1) matched++;
+}
+score += matched * 25;
+if (matched === 0 && wordTokens.length > 0) score -= 12;
+
+var w = Number(hit.webformatWidth || hit.imageWidth) || 0;
+var h = Number(hit.webformatHeight || hit.imageHeight) || 0;
+if (w > 0 && h > 0) {
+var ratio = w / h;
+if (ratio >= 0.7 && ratio <= 1.5) score += 10;
+else if (ratio >= 0.5 && ratio <= 2.0) score += 3;
+else score -= 15;
+}
+return score;
+}
+
+async function fetchPixabayCandidates(card, apiKey) {
+if (!apiKey || apiKey === pixabayFailedKey) return [];
+var queries = [];
+var primaryQ = buildSearchQuery(card);
+var baseQ = getBaseWord(card.word);
+if (primaryQ) queries.push(primaryQ);
+if (baseQ && baseQ.toLowerCase() !== primaryQ.toLowerCase()) queries.push(baseQ);
+
+var tokens = getWordTokens(card);
+for (var qi = 0; qi < queries.length; qi++) {
+try {
+var url = 'https://pixabay.com/api/?key=' + encodeURIComponent(apiKey)
++ '&q=' + encodeURIComponent(queries[qi])
++ '&image_type=photo&safesearch=true&per_page=10';
+var resp = await fetch(url);
+if (!resp.ok) {
+if (resp.status === 400 || resp.status === 401 || resp.status === 403 || resp.status === 429) {
+pixabayFailedKey = apiKey;
+console.warn('[NOVMA Pixabay] HTTP ' + resp.status);
+return [];
+}
+continue;
+}
+var data = await resp.json();
+var hits = (data && Array.isArray(data.hits)) ? data.hits : [];
+if (!hits.length) continue;
+var scored = [];
+for (var i = 0; i < hits.length; i++) {
+var sc = scorePixabayHit(hits[i], tokens);
+if (sc < -15) continue;
+scored.push({ url: hits[i].webformatURL, score: sc, src: 'pixabay' });
+}
+scored.sort(function(a, b) { return b.score - a.score; });
+if (scored.length) return scored.slice(0, 4);
+} catch (e) {
+console.warn('[NOVMA Pixabay] error', e && e.message);
+return [];
+}
+}
+return [];
 }
 
 function resolveCanonicalTitle(title, normMap, redirMap) {
@@ -1851,150 +2073,46 @@ return cur;
 function buildRedirectMaps(queryObj) {
 var normMap = {};
 var redirMap = {};
-if (queryObj && Array.isArray(queryObj.normalized)) {
-queryObj.normalized.forEach(function(n) { normMap[n.from] = n.to; });
-}
-if (queryObj && Array.isArray(queryObj.redirects)) {
-queryObj.redirects.forEach(function(r) { redirMap[r.from] = r.to; });
-}
+if (queryObj && Array.isArray(queryObj.normalized)) queryObj.normalized.forEach(function(n) { normMap[n.from] = n.to; });
+if (queryObj && Array.isArray(queryObj.redirects)) queryObj.redirects.forEach(function(r) { redirMap[r.from] = r.to; });
 return { normMap: normMap, redirMap: redirMap };
 }
 
-function isUsablePhotoUrl(url) {
-if (!url || typeof url !== 'string') return false;
-var clean = url.split('?')[0].toLowerCase();
-if (!/^https:\/\//.test(clean)) return false;
-if (/\.svg$/.test(clean) || /\.gif$/.test(clean)) return false;
-if (BAD_FILE_RE.test(clean)) return false;
-return true;
+function resolveWikiTitle(word) {
+var key = normalizeKey(word);
+if (WIKI_TITLE_HINTS[key]) return WIKI_TITLE_HINTS[key];
+return getBaseWord(word);
 }
 
-async function batchFetchWikipediaPhotos(cards) {
-if (!Array.isArray(cards) || !cards.length) return {};
-var titleToCards = {};
-var uniqueTitles = [];
-var seenTitles = {};
-cards.forEach(function(card) {
-var t = resolveWikiTitle(card.word);
-if (!t) return;
-if (!titleToCards[t]) titleToCards[t] = [];
-titleToCards[t].push(card);
-if (!seenTitles[t]) {
-seenTitles[t] = true;
-uniqueTitles.push(t);
-}
-});
-
-var foundMap = {};
-if (!uniqueTitles.length) return foundMap;
-
-var chunks = [];
-for (var ci = 0; ci < uniqueTitles.length; ci += 45) {
-chunks.push(uniqueTitles.slice(ci, ci + 45));
-}
-
-for (var k = 0; k < chunks.length; k++) {
-var chunk = chunks[k];
+async function fetchWikipediaCandidate(card) {
+var title = resolveWikiTitle(card.word);
+if (!title) return [];
 try {
-var url = 'https://en.wikipedia.org/w/api.php?action=query&titles=' + encodeURIComponent(chunk.join('|'))
+var url = 'https://en.wikipedia.org/w/api.php?action=query&titles=' + encodeURIComponent(title)
 + '&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=500&format=json&origin=*';
 var resp = await fetch(url);
-if (!resp.ok) continue;
+if (!resp.ok) return [];
 var data = await resp.json();
 var q = data && data.query;
-if (!q || !q.pages) continue;
+if (!q || !q.pages) return [];
 var maps = buildRedirectMaps(q);
-var byTitle = {};
+var canonical = resolveCanonicalTitle(title, maps.normMap, maps.redirMap);
+var page = null;
 Object.keys(q.pages).forEach(function(pid) {
 var p = q.pages[pid];
-if (p && p.title) byTitle[p.title] = p;
+if (p && (p.title === canonical || p.title === title)) page = p;
 });
-
-var missingTitles = [];
-chunk.forEach(function(reqTitle) {
-var canonical = resolveCanonicalTitle(reqTitle, maps.normMap, maps.redirMap);
-var page = byTitle[canonical] || byTitle[reqTitle];
 var thumb = page && page.thumbnail && page.thumbnail.source;
-if (thumb && isUsablePhotoUrl(thumb)) {
-(titleToCards[reqTitle] || []).forEach(function(card) {
-foundMap[normalizeKey(card.word)] = thumb;
-});
-} else {
-missingTitles.push(reqTitle);
-}
-});
-
-// Single batched fallback for pages without a pageimage (e.g. Coffee table, Wardrobe)
-if (missingTitles.length > 0) {
-try {
-var imgListUrl = 'https://en.wikipedia.org/w/api.php?action=query&titles=' + encodeURIComponent(missingTitles.join('|'))
-+ '&redirects=1&prop=images&imlimit=15&format=json&origin=*';
-var imgResp = await fetch(imgListUrl);
-if (imgResp.ok) {
-var imgData = await imgResp.json();
-var iq = imgData && imgData.query;
-if (iq && iq.pages) {
-var imaps = buildRedirectMaps(iq);
-var iByTitle = {};
-Object.keys(iq.pages).forEach(function(pid) {
-var p = iq.pages[pid];
-if (p && p.title) iByTitle[p.title] = p;
-});
-var fileToReqTitles = {};
-var fileTitles = [];
-missingTitles.forEach(function(reqTitle) {
-var canonical = resolveCanonicalTitle(reqTitle, imaps.normMap, imaps.redirMap);
-var page = iByTitle[canonical] || iByTitle[reqTitle];
-var imgs = (page && page.images) || [];
-for (var j = 0; j < imgs.length; j++) {
-var ft = String(imgs[j].title || '');
-if (!/\.(jpe?g|png|webp)$/i.test(ft)) continue;
-if (BAD_FILE_RE.test(ft)) continue;
-if (!fileToReqTitles[ft]) {
-fileToReqTitles[ft] = [];
-fileTitles.push(ft);
-}
-fileToReqTitles[ft].push(reqTitle);
-break;
-}
-});
-if (fileTitles.length > 0) {
-var infoUrl = 'https://en.wikipedia.org/w/api.php?action=query&titles=' + encodeURIComponent(fileTitles.slice(0, 45).join('|'))
-+ '&prop=imageinfo&iiprop=url|mime&iiurlwidth=500&format=json&origin=*';
-var infoResp = await fetch(infoUrl);
-if (infoResp.ok) {
-var infoData = await infoResp.json();
-var ifq = infoData && infoData.query;
-if (ifq && ifq.pages) {
-Object.keys(ifq.pages).forEach(function(pid) {
-var fp = ifq.pages[pid];
-var ii = fp && fp.imageinfo && fp.imageinfo[0];
-var src = ii && (ii.thumburl || ii.url);
-if (!src || !isUsablePhotoUrl(src)) return;
-var reqs = fileToReqTitles[fp.title] || [];
-reqs.forEach(function(rt) {
-(titleToCards[rt] || []).forEach(function(card) {
-if (!foundMap[normalizeKey(card.word)]) {
-foundMap[normalizeKey(card.word)] = src;
-}
-});
-});
-});
-}
-}
-}
-}
+if (thumb && /^https:\/\//.test(thumb) && !/\.svg(\?|$)|\.gif(\?|$)/i.test(thumb.split('?')[0]) && !BAD_FILE_RE.test(thumb)) {
+return [{ url: thumb, src: 'wiki' }];
 }
 } catch (e) {}
-}
-} catch (e) {}
-}
-return foundMap;
+return [];
 }
 
 async function generateGeminiImageFallback(card, apiKey) {
-if (!apiKey) return null;
-var promptText = (card.imagePrompt || '').trim() || ('clean realistic studio photograph of ' + card.word + ' on a clean neutral background, no text, no labels');
+if (!apiKey) return [];
+var promptText = 'clean realistic photograph of ' + getBaseWord(card.word) + ', no text, no labels, clear subject';
 try {
 var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
 method: 'POST',
@@ -2016,140 +2134,74 @@ if (!steps[s] || steps[s].type !== 'model_output') continue;
 var content = steps[s].content || [];
 for (var c = 0; c < content.length; c++) {
 if (content[c] && content[c].type === 'image' && content[c].data) {
-return 'data:' + (content[c].mime_type || 'image/jpeg') + ';base64,' + content[c].data;
+return [{ url: 'data:' + (content[c].mime_type || 'image/jpeg') + ';base64,' + content[c].data, src: 'gemini' }];
 }
 }
 }
 }
 } catch (e) {}
-return null;
+return [];
 }
 
-function processFallbackQueue() {
-updateChip();
-while (activeCount < 2 && queue.length > 0) {
-var task = queue.shift();
-activeCount++;
-updateChip();
-(function(t) {
-var key = normalizeKey(t.card.word);
-generateGeminiImageFallback(t.card, t.apiKey).then(function(url) {
-if (url) {
-setCached(t.card.word, url).then(refreshCacheLabel);
-notifyReady(key, url);
+async function resolveCardCandidates(card) {
+var serperKey = safeGetLS(LS_SERPER_KEY).trim();
+var pixabayKey = safeGetLS(LS_PIXABAY_KEY).trim();
+var geminiKey = safeGetLS(LS_API_KEY).trim();
+var candidates = [];
+
+if (serperKey && serperKey !== serperFailedKey) {
+var sc = await fetchSerperCandidates(card, serperKey);
+if (sc.length) candidates = candidates.concat(sc);
 }
-}).catch(function() {}).finally(function() {
-pendingKeys.delete(key);
-activeCount = Math.max(0, activeCount - 1);
-processFallbackQueue();
-});
-})(task);
+if (!candidates.length && pixabayKey && pixabayKey !== pixabayFailedKey) {
+var pc = await fetchPixabayCandidates(card, pixabayKey);
+if (pc.length) candidates = candidates.concat(pc);
 }
+if (!candidates.length && geminiKey && (serperKey || pixabayKey)) {
+var gc = await generateGeminiImageFallback(card, geminiKey);
+if (gc.length) candidates = candidates.concat(gc);
+}
+if (!candidates.length) {
+var wc = await fetchWikipediaCandidate(card);
+if (wc.length) candidates = candidates.concat(wc);
+}
+return candidates;
 }
 
-function queueGeminiFallback(cards) {
-var apiKey = safeGetLS(LS_API_KEY).trim();
-var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
-if (!apiKey || !enabled || !Array.isArray(cards) || !cards.length) return;
-cards.forEach(function(card) {
+function pumpQueue() {
+updateChip();
+while (activeFetchCount < 3 && fetchQueue.length > 0) {
+var card = fetchQueue.shift();
 var key = normalizeKey(card.word);
-if (!key || memCache.has(key) || pendingKeys.has(key) || failedKeys.has(key)) return;
-pendingKeys.add(key);
-queue.push({ card: card, apiKey: apiKey });
-});
-processFallbackQueue();
-}
-
-var preloadQueue = [];
-var preloadActive = 0;
-
-function fetchFallbackBatch(cards) {
-if (!Array.isArray(cards) || !cards.length) return;
-var missing = cards.filter(function(c) {
-if (!c || !c.word) return false;
-var key = normalizeKey(c.word);
-return !pendingKeys.has(key) && !failedKeys.has(key);
-});
-if (!missing.length) return;
-missing.forEach(function(c) { pendingKeys.add(normalizeKey(c.word)); });
-batchInFlight = true;
-updateChip();
-batchFetchWikipediaPhotos(missing).then(function(foundMap) {
-var stillMissing = [];
-missing.forEach(function(c) {
-var key = normalizeKey(c.word);
-var url = foundMap[key];
+if (memCache.has(key) || failedKeys.has(key)) {
 pendingKeys.delete(key);
-if (url) {
-setCached(c.word, url).then(refreshCacheLabel);
-notifyReady(key, url);
+continue;
+}
+activeFetchCount++;
+updateChip();
+(function(c, k) {
+resolveCardCandidates(c).then(function(list) {
+if (list && list.length) {
+var first = list.shift();
+if (list.length) candidateMap.set(k, list);
+setCached(c.word, first.url, first.src).then(refreshCacheLabel);
+notifyReady(k, first.url, first.src);
 } else {
-stillMissing.push(c);
+failedKeys.add(k);
+waitingCallbacks.delete(k);
 }
-});
-if (stillMissing.length) queueGeminiFallback(stillMissing.slice(0, 6));
 }).catch(function() {
-missing.forEach(function(c) { pendingKeys.delete(normalizeKey(c.word)); });
+failedKeys.add(k);
+waitingCallbacks.delete(k);
 }).finally(function() {
-batchInFlight = false;
-updateChip();
+pendingKeys.delete(k);
+setTimeout(function() {
+activeFetchCount = Math.max(0, activeFetchCount - 1);
+pumpQueue();
+}, 80);
 });
+})(card, key);
 }
-
-function pumpPreloadQueue() {
-while (preloadActive < 4 && preloadQueue.length > 0) {
-var card = preloadQueue.shift();
-var key = normalizeKey(card.word);
-if (memCache.has(key) || bingTriedKeys.has(key) || failedKeys.has(key)) continue;
-var url = buildBingPhotoUrl(card);
-if (!url) continue;
-bingTriedKeys.add(key);
-preloadActive++;
-(function(c, k, u) {
-var probe = new Image();
-probe.referrerPolicy = 'no-referrer';
-probe.decoding = 'async';
-var done = false;
-var finish = function(ok) {
-if (done) return;
-done = true;
-preloadActive = Math.max(0, preloadActive - 1);
-if (ok) {
-setCached(c.word, u).then(refreshCacheLabel);
-notifyReady(k, u);
-}
-pumpPreloadQueue();
-};
-probe.onload = function() { finish(probe.naturalWidth > 0); };
-probe.onerror = function() {
-failedKeys.delete(k);
-finish(false);
-};
-probe.src = u;
-})(card, key, url);
-}
-}
-
-function markLoaded(word, url) {
-if (!word || !url) return;
-var key = normalizeKey(word);
-if (!memCache.has(key)) {
-setCached(word, url).then(refreshCacheLabel);
-}
-}
-
-function fallback(card, onReady) {
-if (!card || !card.word) return;
-var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
-if (!enabled) return;
-var key = normalizeKey(card.word);
-bingTriedKeys.add(key);
-evict(card.word);
-// Allow fallback lookup even though Bing failed
-failedKeys.delete(key);
-addCallback(key, card.word, onReady);
-if (pendingKeys.has(key)) return;
-fetchFallbackBatch([card]);
 }
 
 function prefetch(cards) {
@@ -2161,11 +2213,11 @@ return getCached(c.word).then(function(cached) { return cached ? null : c; });
 results.forEach(function(c) {
 if (!c || !c.word) return;
 var key = normalizeKey(c.word);
-if (memCache.has(key) || bingTriedKeys.has(key) || pendingKeys.has(key) || failedKeys.has(key)) return;
-if (preloadQueue.some(function(x) { return normalizeKey(x.word) === key; })) return;
-preloadQueue.push(c);
+if (memCache.has(key) || pendingKeys.has(key) || failedKeys.has(key)) return;
+pendingKeys.add(key);
+fetchQueue.push(c);
 });
-pumpPreloadQueue();
+pumpQueue();
 });
 }
 
@@ -2175,23 +2227,56 @@ var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
 var key = normalizeKey(card.word);
 getCached(card.word).then(function(cached) {
 if (cached) {
-if (typeof onReady === 'function') onReady(cached, card.word, true);
+var u = entryUrl(cached);
+if (u && typeof onReady === 'function') onReady(u, card.word, cached.src || 'web');
 return;
 }
 if (!enabled || failedKeys.has(key)) return;
-var bingUrl = buildBingPhotoUrl(card);
-if (bingUrl && !bingTriedKeys.has(key)) {
-bingTriedKeys.add(key);
-if (typeof onReady === 'function') onReady(bingUrl, card.word, false);
-return;
-}
 addCallback(key, card.word, onReady);
 if (pendingKeys.has(key)) return;
-fetchFallbackBatch([card]);
+pendingKeys.add(key);
+fetchQueue.unshift(card);
+pumpQueue();
 });
 }
 
-return { requestImage: requestImage, prefetch: prefetch, countCached: countCached, clearCache: clearCache, evict: evict, markLoaded: markLoaded, fallback: fallback };
+function nextCandidate(card, onReady) {
+if (!card || !card.word) return;
+var key = normalizeKey(card.word);
+var list = candidateMap.get(key) || [];
+if (list.length > 0) {
+var next = list.shift();
+if (list.length) candidateMap.set(key, list);
+else candidateMap.delete(key);
+setCached(card.word, next.url, next.src).then(refreshCacheLabel);
+if (typeof onReady === 'function') onReady(next.url, card.word, next.src);
+return;
+}
+candidateMap.delete(key);
+evict(card.word);
+failedKeys.add(key);
+}
+
+function resetKeysAndRefresh(deckCards) {
+serperFailedKey = '';
+pixabayFailedKey = '';
+failedKeys.clear();
+candidateMap.clear();
+clearFallbackOnly().then(function() {
+refreshCacheLabel();
+if (Array.isArray(deckCards) && deckCards.length) prefetch(deckCards);
+});
+}
+
+return {
+requestImage: requestImage,
+prefetch: prefetch,
+countCached: countCached,
+clearCache: clearCache,
+evict: evict,
+nextCandidate: nextCandidate,
+resetKeysAndRefresh: resetKeysAndRefresh
+};
 })();
 
 // =====================================================================
@@ -3368,21 +3453,14 @@ imgEl.referrerPolicy = 'no-referrer';
 imgEl.decoding = 'async';
 tile.appendChild(imgEl);
 
-var fallbackAttempted = false;
 var applyPhoto = function(photoUrl, wordName) {
 if (!imgEl || !tile.isConnected || tile.dataset.word !== wordName || !photoUrl) return;
 imgEl.onload = function() {
 imgEl.classList.add('loaded');
-ImageMatchPipeline.markLoaded(wordName, photoUrl);
 };
 imgEl.onerror = function() {
 imgEl.classList.remove('loaded');
-if (!fallbackAttempted && /bing\.net/i.test(photoUrl)) {
-fallbackAttempted = true;
-ImageMatchPipeline.fallback(opt, applyPhoto);
-} else {
-ImageMatchPipeline.evict(wordName);
-}
+ImageMatchPipeline.nextCandidate(opt, applyPhoto);
 };
 imgEl.src = photoUrl;
 };
@@ -3817,10 +3895,23 @@ function getParsedRewards() { return parseRewardEntries(safeGetLS(LS_REWARD_LINK
 
 function updateApiSettingsUI() {
 var key = safeGetLS(LS_API_KEY).trim();
+var serperKey = safeGetLS(LS_SERPER_KEY).trim();
+var pixabayKey = safeGetLS(LS_PIXABAY_KEY).trim();
 var aiImgOn = safeGetLS(LS_AI_IMAGES) !== 'false';
 el('inputGeminiKey').value = key;
+if (el('inputSerperKey')) el('inputSerperKey').value = serperKey;
+if (el('inputPixabayKey')) el('inputPixabayKey').value = pixabayKey;
 el('apiStatusDot').className = 'w-2.5 h-2.5 rounded-full ' + (key ? 'bg-emerald-500' : 'bg-slate-300');
 el('apiReadyLabel').textContent = key ? 'Durum: Hazır' : 'Durum: Anahtar Girilmedi';
+var srcLbl = el('photoSourceStatus');
+if (srcLbl) {
+var parts = [];
+if (serperKey) parts.push('Google (Serper)');
+if (pixabayKey) parts.push('Pixabay (Yedek)');
+srcLbl.textContent = parts.length
+? 'Görsel Kaynağı: ' + parts.join(' → ')
+: 'Görsel Kaynağı: Anahtar girilmedi (Wikipedia/SVG yedek)';
+}
 var tBtn = el('btnToggleAiImages');
 if (tBtn) {
 tBtn.textContent = aiImgOn ? 'Açık' : 'Kapalı';
@@ -4091,6 +4182,36 @@ safeRemoveLS(LS_API_KEY);
 SpeechEngine.resetAuthState();
 updateApiSettingsUI();
 showToast('🗑️ API anahtarı silindi', 'normal');
+});
+on('btnSaveSerperKey', 'click', function() {
+var val = String((el('inputSerperKey') && el('inputSerperKey').value) || '').trim();
+if (!val) { showToast('Geçerli bir Serper.dev anahtarı gir', 'wrong'); return; }
+safeSetLS(LS_SERPER_KEY, val);
+updateApiSettingsUI();
+SoundEngine.playSuccess();
+ImageMatchPipeline.resetKeysAndRefresh(state.deck);
+showToast('🔍 Google Görseller (Serper) aktif!', 'ok');
+});
+on('btnDeleteSerperKey', 'click', function() {
+safeRemoveLS(LS_SERPER_KEY);
+updateApiSettingsUI();
+ImageMatchPipeline.resetKeysAndRefresh(state.deck);
+showToast('🗑️ Serper anahtarı silindi', 'normal');
+});
+on('btnSavePixabayKey', 'click', function() {
+var val = String((el('inputPixabayKey') && el('inputPixabayKey').value) || '').trim();
+if (!val) { showToast('Geçerli bir Pixabay anahtarı gir', 'wrong'); return; }
+safeSetLS(LS_PIXABAY_KEY, val);
+updateApiSettingsUI();
+SoundEngine.playSuccess();
+ImageMatchPipeline.resetKeysAndRefresh(state.deck);
+showToast('📸 Pixabay yedeği aktif!', 'ok');
+});
+on('btnDeletePixabayKey', 'click', function() {
+safeRemoveLS(LS_PIXABAY_KEY);
+updateApiSettingsUI();
+ImageMatchPipeline.resetKeysAndRefresh(state.deck);
+showToast('🗑️ Pixabay anahtarı silindi', 'normal');
 });
 on('btnToggleAiImages', 'click', function() {
 var cur = safeGetLS(LS_AI_IMAGES) !== 'false';
