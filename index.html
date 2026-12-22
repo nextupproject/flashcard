@@ -29,11 +29,23 @@ input, textarea, select {
 user-select: text;
 -webkit-user-select: text;
 }
-html, body {
+html {
 margin: 0;
 padding: 0;
-height: 100dvh;
 width: 100%;
+height: 100%;
+overflow: hidden;
+overscroll-behavior: none;
+background: #eae2ff;
+background-image: linear-gradient(160deg, #f6f2ff 0%, #eae2ff 100%);
+}
+body {
+margin: 0;
+padding: 0;
+position: fixed;
+inset: 0;
+width: 100%;
+height: 100%;
 overflow: hidden;
 overscroll-behavior: none;
 font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
@@ -82,7 +94,7 @@ transition: opacity 0.16s ease;
 .app-shell {
 width: 100%;
 max-width: 460px;
-height: 100dvh;
+height: 100%;
 margin: 0 auto;
 display: flex;
 flex-direction: column;
@@ -91,7 +103,7 @@ position: relative;
 z-index: 1;
 padding-top: env(safe-area-inset-top, 0px);
 }
-.safe-bottom-pad { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+.safe-bottom-pad { padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
 
 /* Header Circular 44px 3D Buttons */
 .novma-icon-btn {
@@ -157,7 +169,7 @@ background: #05050a;
 flex-direction: column;
 align-items: stretch;
 justify-content: space-between;
-height: 100dvh;
+height: 100%;
 width: 100%;
 }
 
@@ -1611,16 +1623,50 @@ var DEFAULT_WORDS = [
 // 5. INDEXEDDB REAL PHOTO & AI IMAGE MATCH PIPELINE (SVG FALLBACK)
 // =====================================================================
 var ImageMatchPipeline = (function() {
-var DB_NAME = 'novma_image_cache_v2';
+var DB_NAME = 'novma_image_cache_v3';
 var STORE_NAME = 'images';
 var dbPromise = null;
 var memCache = new Map();
 var failedKeys = new Set();
+var bingTriedKeys = new Set();
 var queue = [];
 var pendingKeys = new Set();
 var waitingCallbacks = new Map();
 var activeCount = 0;
 var batchInFlight = false;
+
+var PHOTO_QUERY_HINTS = {
+'sofa': 'modern sofa living room photo',
+'armchair': 'modern armchair living room photo',
+'coffee table': 'modern wooden coffee table living room photo',
+'curtain': 'modern window curtain living room photo',
+'rug': 'modern woven area rug living room photo',
+'bookshelf': 'modern wooden bookshelf with books photo',
+'refrigerator': 'modern stainless steel refrigerator kitchen photo',
+'stove': 'modern kitchen gas stove cooker photo',
+'oven': 'modern built in kitchen oven photo',
+'faucet': 'modern kitchen sink faucet chrome photo',
+'dishwasher': 'modern kitchen dishwasher appliance photo',
+'frying pan': 'stainless steel frying pan kitchen photo',
+'pot': 'stainless cooking pot with lid kitchen photo',
+'cutting board': 'wooden cutting board kitchen photo',
+'duvet': 'modern bed duvet comforter bedroom photo',
+'wardrobe': 'modern bedroom wardrobe closet photo',
+'dresser': 'modern wooden bedroom dresser drawers photo',
+'nightstand': 'modern bedroom nightstand bedside table photo',
+'laundry basket': 'modern woven laundry basket clothes photo',
+'bathtub': 'modern white bathroom bathtub photo',
+'towel': 'folded bath towels bathroom photo',
+'washing machine': 'modern front load washing machine photo',
+'vacuum cleaner': 'modern cordless vacuum cleaner home photo',
+'broom': 'wooden sweeping broom floor cleaning photo',
+'iron': 'clothes steam iron appliance photo',
+'pillow': 'soft bed pillow bedroom photo',
+'lamp': 'modern bedside table lamp photo',
+'mirror': 'modern wall mirror bathroom photo',
+'microwave': 'modern kitchen microwave oven photo',
+'trash can': 'modern kitchen trash can bin photo'
+};
 
 var WIKI_TITLE_HINTS = {
 'iron': 'Clothes iron',
@@ -1641,6 +1687,27 @@ var BAD_FILE_RE = /\b(icon|logo|symbol|flag|wiki|commons-logo|question|edit|disa
 
 function normalizeKey(word) {
 return String(word || '').toLowerCase().trim();
+}
+
+function buildBingPhotoUrl(card) {
+if (!card || !card.word) return '';
+var key = normalizeKey(card.word);
+var q = PHOTO_QUERY_HINTS[key] || '';
+if (!q) {
+var baseWord = String(card.word || '').split('/')[0].replace(/\(.*?\)/g, '').trim();
+var rawPrompt = String(card.imagePrompt || '')
+.replace(/\b(white background|isolated|studio photo|studio|minimalist|no text|vector|illustration|cartoon|clipart|drawing|3d render|icon|flat design)\b/gi, ' ')
+.replace(/\s+/g, ' ')
+.trim();
+if (rawPrompt && rawPrompt.length <= 64) {
+q = rawPrompt.toLowerCase().indexOf('photo') !== -1 ? rawPrompt : (rawPrompt + ' photo');
+} else {
+var cat = String(card.category || '').toLowerCase().trim();
+var catPart = (cat && cat.length <= 14 && cat !== 'word' && baseWord.toLowerCase().indexOf(cat) === -1) ? (' ' + cat) : '';
+q = 'modern ' + baseWord + catPart + ' photo';
+}
+}
+return 'https://tse1.mm.bing.net/th?q=' + encodeURIComponent(q) + '&w=500&h=500&c=7&rs=1&p=0';
 }
 
 function resolveWikiTitle(word) {
@@ -1729,6 +1796,7 @@ req.onerror = function() { resolve(memCache.size); };
 function clearCache() {
 memCache.clear();
 failedKeys.clear();
+bingTriedKeys.clear();
 return getDb().then(function(db) {
 if (!db) return;
 return new Promise(function(resolve) {
@@ -1992,13 +2060,12 @@ queue.push({ card: card, apiKey: apiKey });
 processFallbackQueue();
 }
 
-function prefetch(cards) {
-var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
-if (!enabled || !Array.isArray(cards) || !cards.length) return;
-Promise.all(cards.map(function(c) {
-return getCached(c.word).then(function(cached) { return cached ? null : c; });
-})).then(function(results) {
-var missing = results.filter(function(c) {
+var preloadQueue = [];
+var preloadActive = 0;
+
+function fetchFallbackBatch(cards) {
+if (!Array.isArray(cards) || !cards.length) return;
+var missing = cards.filter(function(c) {
 if (!c || !c.word) return false;
 var key = normalizeKey(c.word);
 return !pendingKeys.has(key) && !failedKeys.has(key);
@@ -2012,16 +2079,14 @@ var stillMissing = [];
 missing.forEach(function(c) {
 var key = normalizeKey(c.word);
 var url = foundMap[key];
-if (url) {
 pendingKeys.delete(key);
-setCached(c.word, url);
+if (url) {
+setCached(c.word, url).then(refreshCacheLabel);
 notifyReady(key, url);
 } else {
-pendingKeys.delete(key);
 stillMissing.push(c);
 }
 });
-refreshCacheLabel();
 if (stillMissing.length) queueGeminiFallback(stillMissing.slice(0, 6));
 }).catch(function() {
 missing.forEach(function(c) { pendingKeys.delete(normalizeKey(c.word)); });
@@ -2029,6 +2094,78 @@ missing.forEach(function(c) { pendingKeys.delete(normalizeKey(c.word)); });
 batchInFlight = false;
 updateChip();
 });
+}
+
+function pumpPreloadQueue() {
+while (preloadActive < 4 && preloadQueue.length > 0) {
+var card = preloadQueue.shift();
+var key = normalizeKey(card.word);
+if (memCache.has(key) || bingTriedKeys.has(key) || failedKeys.has(key)) continue;
+var url = buildBingPhotoUrl(card);
+if (!url) continue;
+bingTriedKeys.add(key);
+preloadActive++;
+(function(c, k, u) {
+var probe = new Image();
+probe.referrerPolicy = 'no-referrer';
+probe.decoding = 'async';
+var done = false;
+var finish = function(ok) {
+if (done) return;
+done = true;
+preloadActive = Math.max(0, preloadActive - 1);
+if (ok) {
+setCached(c.word, u).then(refreshCacheLabel);
+notifyReady(k, u);
+}
+pumpPreloadQueue();
+};
+probe.onload = function() { finish(probe.naturalWidth > 0); };
+probe.onerror = function() {
+failedKeys.delete(k);
+finish(false);
+};
+probe.src = u;
+})(card, key, url);
+}
+}
+
+function markLoaded(word, url) {
+if (!word || !url) return;
+var key = normalizeKey(word);
+if (!memCache.has(key)) {
+setCached(word, url).then(refreshCacheLabel);
+}
+}
+
+function fallback(card, onReady) {
+if (!card || !card.word) return;
+var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
+if (!enabled) return;
+var key = normalizeKey(card.word);
+bingTriedKeys.add(key);
+evict(card.word);
+// Allow fallback lookup even though Bing failed
+failedKeys.delete(key);
+addCallback(key, card.word, onReady);
+if (pendingKeys.has(key)) return;
+fetchFallbackBatch([card]);
+}
+
+function prefetch(cards) {
+var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
+if (!enabled || !Array.isArray(cards) || !cards.length) return;
+Promise.all(cards.map(function(c) {
+return getCached(c.word).then(function(cached) { return cached ? null : c; });
+})).then(function(results) {
+results.forEach(function(c) {
+if (!c || !c.word) return;
+var key = normalizeKey(c.word);
+if (memCache.has(key) || bingTriedKeys.has(key) || pendingKeys.has(key) || failedKeys.has(key)) return;
+if (preloadQueue.some(function(x) { return normalizeKey(x.word) === key; })) return;
+preloadQueue.push(c);
+});
+pumpPreloadQueue();
 });
 }
 
@@ -2038,17 +2175,23 @@ var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
 var key = normalizeKey(card.word);
 getCached(card.word).then(function(cached) {
 if (cached) {
-if (typeof onReady === 'function') onReady(cached, card.word);
+if (typeof onReady === 'function') onReady(cached, card.word, true);
 return;
 }
 if (!enabled || failedKeys.has(key)) return;
+var bingUrl = buildBingPhotoUrl(card);
+if (bingUrl && !bingTriedKeys.has(key)) {
+bingTriedKeys.add(key);
+if (typeof onReady === 'function') onReady(bingUrl, card.word, false);
+return;
+}
 addCallback(key, card.word, onReady);
 if (pendingKeys.has(key)) return;
-prefetch([card]);
+fetchFallbackBatch([card]);
 });
 }
 
-return { requestImage: requestImage, prefetch: prefetch, countCached: countCached, clearCache: clearCache, evict: evict };
+return { requestImage: requestImage, prefetch: prefetch, countCached: countCached, clearCache: clearCache, evict: evict, markLoaded: markLoaded, fallback: fallback };
 })();
 
 // =====================================================================
@@ -3225,16 +3368,25 @@ imgEl.referrerPolicy = 'no-referrer';
 imgEl.decoding = 'async';
 tile.appendChild(imgEl);
 
-ImageMatchPipeline.requestImage(opt, function(photoUrl, wordName) {
-if (imgEl && tile.isConnected && tile.dataset.word === wordName) {
-imgEl.onload = function() { imgEl.classList.add('loaded'); };
+var fallbackAttempted = false;
+var applyPhoto = function(photoUrl, wordName) {
+if (!imgEl || !tile.isConnected || tile.dataset.word !== wordName || !photoUrl) return;
+imgEl.onload = function() {
+imgEl.classList.add('loaded');
+ImageMatchPipeline.markLoaded(wordName, photoUrl);
+};
 imgEl.onerror = function() {
 imgEl.classList.remove('loaded');
+if (!fallbackAttempted && /bing\.net/i.test(photoUrl)) {
+fallbackAttempted = true;
+ImageMatchPipeline.fallback(opt, applyPhoto);
+} else {
 ImageMatchPipeline.evict(wordName);
+}
 };
 imgEl.src = photoUrl;
-}
-});
+};
+ImageMatchPipeline.requestImage(opt, applyPhoto);
 
 tile.addEventListener('click', function() {
 if (state.locked) return;
