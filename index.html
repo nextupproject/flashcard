@@ -1608,16 +1608,46 @@ var DEFAULT_WORDS = [
 ];
 
 // =====================================================================
-// 5. INDEXEDDB AI IMAGE MATCH PIPELINE (NON-BLOCKING + SVG FALLBACK)
+// 5. INDEXEDDB REAL PHOTO & AI IMAGE MATCH PIPELINE (SVG FALLBACK)
 // =====================================================================
 var ImageMatchPipeline = (function() {
-var DB_NAME = 'novma_image_cache_v1';
+var DB_NAME = 'novma_image_cache_v2';
 var STORE_NAME = 'images';
 var dbPromise = null;
 var memCache = new Map();
+var failedKeys = new Set();
 var queue = [];
 var pendingKeys = new Set();
+var waitingCallbacks = new Map();
 var activeCount = 0;
+var batchInFlight = false;
+
+var WIKI_TITLE_HINTS = {
+'iron': 'Clothes iron',
+'microwave': 'Microwave oven',
+'pot': 'Stock pot',
+'stove': 'Kitchen stove',
+'armchair': 'Club chair',
+'dresser': 'Chest of drawers',
+'rug': 'Carpet',
+'lamp': 'Table lamp',
+'trash can': 'Waste container',
+'sofa': 'Couch',
+'faucet': 'Tap (valve)',
+'bookshelf': 'Bookcase'
+};
+
+var BAD_FILE_RE = /\b(icon|logo|symbol|flag|wiki|commons-logo|question|edit|disambig|padlock|crystal|ambox|folder|diagram|schema|map|coat[ _]of[ _]arms|seal|emblem|arrow|button|badge|signature|autograph|chart|graph|placeholder)\b/i;
+
+function normalizeKey(word) {
+return String(word || '').toLowerCase().trim();
+}
+
+function resolveWikiTitle(word) {
+var key = normalizeKey(word);
+if (WIKI_TITLE_HINTS[key]) return WIKI_TITLE_HINTS[key];
+return String(word || '').split('/')[0].replace(/\(.*?\)/g, '').trim();
+}
 
 function getDb() {
 if (dbPromise) return dbPromise;
@@ -1637,7 +1667,7 @@ return dbPromise;
 }
 
 function getCached(word) {
-var key = String(word || '').toLowerCase().trim();
+var key = normalizeKey(word);
 if (memCache.has(key)) return Promise.resolve(memCache.get(key));
 return getDb().then(function(db) {
 if (!db) return null;
@@ -1655,14 +1685,29 @@ req.onerror = function() { resolve(null); };
 });
 }
 
-function setCached(word, dataUrl) {
-var key = String(word || '').toLowerCase().trim();
-memCache.set(key, dataUrl);
+function setCached(word, url) {
+var key = normalizeKey(word);
+if (!url) return Promise.resolve();
+memCache.set(key, url);
+failedKeys.delete(key);
 return getDb().then(function(db) {
 if (!db) return;
 try {
 var tx = db.transaction(STORE_NAME, 'readwrite');
-tx.objectStore(STORE_NAME).put(dataUrl, key);
+tx.objectStore(STORE_NAME).put(url, key);
+} catch (e) {}
+});
+}
+
+function evict(word) {
+var key = normalizeKey(word);
+memCache.delete(key);
+failedKeys.add(key);
+return getDb().then(function(db) {
+if (!db) return;
+try {
+var tx = db.transaction(STORE_NAME, 'readwrite');
+tx.objectStore(STORE_NAME).delete(key);
 } catch (e) {}
 });
 }
@@ -1683,6 +1728,7 @@ req.onerror = function() { resolve(memCache.size); };
 
 function clearCache() {
 memCache.clear();
+failedKeys.clear();
 return getDb().then(function(db) {
 if (!db) return;
 return new Promise(function(resolve) {
@@ -1696,28 +1742,214 @@ req.onerror = function() { resolve(); };
 });
 }
 
-function updateChip() {
-var chip = el('imgAiStatusChip');
-if (chip) chip.classList.toggle('hidden', activeCount === 0 && queue.length === 0);
+function addCallback(key, word, cb) {
+if (typeof cb !== 'function') return;
+if (!waitingCallbacks.has(key)) waitingCallbacks.set(key, []);
+waitingCallbacks.get(key).push({ word: word, cb: cb });
 }
 
-async function generateImage(card, apiKey) {
-var promptText = (card.imagePrompt || '').trim() || ('clean bright studio illustration of ' + card.word + ' on white background, no text');
+function notifyReady(key, url) {
+var list = waitingCallbacks.get(key);
+if (!list) return;
+waitingCallbacks.delete(key);
+list.forEach(function(item) {
+try { item.cb(url, item.word); } catch (e) {}
+});
+}
+
+function updateChip() {
+var chip = el('imgAiStatusChip');
+if (chip) chip.classList.toggle('hidden', !batchInFlight && activeCount === 0 && queue.length === 0);
+}
+
+function refreshCacheLabel() {
+var lbl = el('aiImageCacheCount');
+if (!lbl) return;
+countCached().then(function(cnt) {
+lbl.textContent = 'Önbellek: ' + cnt + ' görsel';
+});
+}
+
+function resolveCanonicalTitle(title, normMap, redirMap) {
+var cur = title;
+for (var i = 0; i < 6; i++) {
+var next = normMap[cur] || redirMap[cur];
+if (!next || next === cur) break;
+cur = next;
+}
+return cur;
+}
+
+function buildRedirectMaps(queryObj) {
+var normMap = {};
+var redirMap = {};
+if (queryObj && Array.isArray(queryObj.normalized)) {
+queryObj.normalized.forEach(function(n) { normMap[n.from] = n.to; });
+}
+if (queryObj && Array.isArray(queryObj.redirects)) {
+queryObj.redirects.forEach(function(r) { redirMap[r.from] = r.to; });
+}
+return { normMap: normMap, redirMap: redirMap };
+}
+
+function isUsablePhotoUrl(url) {
+if (!url || typeof url !== 'string') return false;
+var clean = url.split('?')[0].toLowerCase();
+if (!/^https:\/\//.test(clean)) return false;
+if (/\.svg$/.test(clean) || /\.gif$/.test(clean)) return false;
+if (BAD_FILE_RE.test(clean)) return false;
+return true;
+}
+
+async function batchFetchWikipediaPhotos(cards) {
+if (!Array.isArray(cards) || !cards.length) return {};
+var titleToCards = {};
+var uniqueTitles = [];
+var seenTitles = {};
+cards.forEach(function(card) {
+var t = resolveWikiTitle(card.word);
+if (!t) return;
+if (!titleToCards[t]) titleToCards[t] = [];
+titleToCards[t].push(card);
+if (!seenTitles[t]) {
+seenTitles[t] = true;
+uniqueTitles.push(t);
+}
+});
+
+var foundMap = {};
+if (!uniqueTitles.length) return foundMap;
+
+var chunks = [];
+for (var ci = 0; ci < uniqueTitles.length; ci += 45) {
+chunks.push(uniqueTitles.slice(ci, ci + 45));
+}
+
+for (var k = 0; k < chunks.length; k++) {
+var chunk = chunks[k];
 try {
-var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=' + encodeURIComponent(apiKey), {
+var url = 'https://en.wikipedia.org/w/api.php?action=query&titles=' + encodeURIComponent(chunk.join('|'))
++ '&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=500&format=json&origin=*';
+var resp = await fetch(url);
+if (!resp.ok) continue;
+var data = await resp.json();
+var q = data && data.query;
+if (!q || !q.pages) continue;
+var maps = buildRedirectMaps(q);
+var byTitle = {};
+Object.keys(q.pages).forEach(function(pid) {
+var p = q.pages[pid];
+if (p && p.title) byTitle[p.title] = p;
+});
+
+var missingTitles = [];
+chunk.forEach(function(reqTitle) {
+var canonical = resolveCanonicalTitle(reqTitle, maps.normMap, maps.redirMap);
+var page = byTitle[canonical] || byTitle[reqTitle];
+var thumb = page && page.thumbnail && page.thumbnail.source;
+if (thumb && isUsablePhotoUrl(thumb)) {
+(titleToCards[reqTitle] || []).forEach(function(card) {
+foundMap[normalizeKey(card.word)] = thumb;
+});
+} else {
+missingTitles.push(reqTitle);
+}
+});
+
+// Single batched fallback for pages without a pageimage (e.g. Coffee table, Wardrobe)
+if (missingTitles.length > 0) {
+try {
+var imgListUrl = 'https://en.wikipedia.org/w/api.php?action=query&titles=' + encodeURIComponent(missingTitles.join('|'))
++ '&redirects=1&prop=images&imlimit=15&format=json&origin=*';
+var imgResp = await fetch(imgListUrl);
+if (imgResp.ok) {
+var imgData = await imgResp.json();
+var iq = imgData && imgData.query;
+if (iq && iq.pages) {
+var imaps = buildRedirectMaps(iq);
+var iByTitle = {};
+Object.keys(iq.pages).forEach(function(pid) {
+var p = iq.pages[pid];
+if (p && p.title) iByTitle[p.title] = p;
+});
+var fileToReqTitles = {};
+var fileTitles = [];
+missingTitles.forEach(function(reqTitle) {
+var canonical = resolveCanonicalTitle(reqTitle, imaps.normMap, imaps.redirMap);
+var page = iByTitle[canonical] || iByTitle[reqTitle];
+var imgs = (page && page.images) || [];
+for (var j = 0; j < imgs.length; j++) {
+var ft = String(imgs[j].title || '');
+if (!/\.(jpe?g|png|webp)$/i.test(ft)) continue;
+if (BAD_FILE_RE.test(ft)) continue;
+if (!fileToReqTitles[ft]) {
+fileToReqTitles[ft] = [];
+fileTitles.push(ft);
+}
+fileToReqTitles[ft].push(reqTitle);
+break;
+}
+});
+if (fileTitles.length > 0) {
+var infoUrl = 'https://en.wikipedia.org/w/api.php?action=query&titles=' + encodeURIComponent(fileTitles.slice(0, 45).join('|'))
++ '&prop=imageinfo&iiprop=url|mime&iiurlwidth=500&format=json&origin=*';
+var infoResp = await fetch(infoUrl);
+if (infoResp.ok) {
+var infoData = await infoResp.json();
+var ifq = infoData && infoData.query;
+if (ifq && ifq.pages) {
+Object.keys(ifq.pages).forEach(function(pid) {
+var fp = ifq.pages[pid];
+var ii = fp && fp.imageinfo && fp.imageinfo[0];
+var src = ii && (ii.thumburl || ii.url);
+if (!src || !isUsablePhotoUrl(src)) return;
+var reqs = fileToReqTitles[fp.title] || [];
+reqs.forEach(function(rt) {
+(titleToCards[rt] || []).forEach(function(card) {
+if (!foundMap[normalizeKey(card.word)]) {
+foundMap[normalizeKey(card.word)] = src;
+}
+});
+});
+});
+}
+}
+}
+}
+}
+} catch (e) {}
+}
+} catch (e) {}
+}
+return foundMap;
+}
+
+async function generateGeminiImageFallback(card, apiKey) {
+if (!apiKey) return null;
+var promptText = (card.imagePrompt || '').trim() || ('clean realistic studio photograph of ' + card.word + ' on a clean neutral background, no text, no labels');
+try {
+var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
 method: 'POST',
-headers: { 'Content-Type': 'application/json' },
+headers: {
+'Content-Type': 'application/json',
+'x-goog-api-key': apiKey
+},
 body: JSON.stringify({
-contents: [{ parts: [{ text: promptText }] }],
-generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+model: 'gemini-3.1-flash-lite-image',
+input: [{ type: 'text', text: promptText }],
+response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '1:1' }
 })
 });
 if (resp.ok) {
 var data = await resp.json();
-var parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-for (var i = 0; i < parts.length; i++) {
-if (parts[i].inlineData && parts[i].inlineData.data) {
-return 'data:' + (parts[i].inlineData.mimeType || 'image/png') + ';base64,' + parts[i].inlineData.data;
+var steps = (data && data.steps) || [];
+for (var s = steps.length - 1; s >= 0; s--) {
+if (!steps[s] || steps[s].type !== 'model_output') continue;
+var content = steps[s].content || [];
+for (var c = 0; c < content.length; c++) {
+if (content[c] && content[c].type === 'image' && content[c].data) {
+return 'data:' + (content[c].mime_type || 'image/jpeg') + ';base64,' + content[c].data;
+}
 }
 }
 }
@@ -1725,52 +1957,98 @@ return 'data:' + (parts[i].inlineData.mimeType || 'image/png') + ';base64,' + pa
 return null;
 }
 
-function processQueue() {
+function processFallbackQueue() {
 updateChip();
 while (activeCount < 2 && queue.length > 0) {
 var task = queue.shift();
 activeCount++;
 updateChip();
 (function(t) {
-generateImage(t.card, t.apiKey).then(function(url) {
+var key = normalizeKey(t.card.word);
+generateGeminiImageFallback(t.card, t.apiKey).then(function(url) {
 if (url) {
-setCached(t.card.word, url);
-if (typeof t.onReady === 'function') t.onReady(url, t.card.word);
+setCached(t.card.word, url).then(refreshCacheLabel);
+notifyReady(key, url);
 }
 }).catch(function() {}).finally(function() {
-pendingKeys.delete(String(t.card.word || '').toLowerCase().trim());
+pendingKeys.delete(key);
 activeCount = Math.max(0, activeCount - 1);
-processQueue();
+processFallbackQueue();
 });
 })(task);
 }
 }
 
-function requestImage(card, onReady) {
-if (!card || !card.word) return;
+function queueGeminiFallback(cards) {
 var apiKey = safeGetLS(LS_API_KEY).trim();
 var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
-var key = String(card.word || '').toLowerCase().trim();
+if (!apiKey || !enabled || !Array.isArray(cards) || !cards.length) return;
+cards.forEach(function(card) {
+var key = normalizeKey(card.word);
+if (!key || memCache.has(key) || pendingKeys.has(key) || failedKeys.has(key)) return;
+pendingKeys.add(key);
+queue.push({ card: card, apiKey: apiKey });
+});
+processFallbackQueue();
+}
+
+function prefetch(cards) {
+var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
+if (!enabled || !Array.isArray(cards) || !cards.length) return;
+Promise.all(cards.map(function(c) {
+return getCached(c.word).then(function(cached) { return cached ? null : c; });
+})).then(function(results) {
+var missing = results.filter(function(c) {
+if (!c || !c.word) return false;
+var key = normalizeKey(c.word);
+return !pendingKeys.has(key) && !failedKeys.has(key);
+});
+if (!missing.length) return;
+missing.forEach(function(c) { pendingKeys.add(normalizeKey(c.word)); });
+batchInFlight = true;
+updateChip();
+batchFetchWikipediaPhotos(missing).then(function(foundMap) {
+var stillMissing = [];
+missing.forEach(function(c) {
+var key = normalizeKey(c.word);
+var url = foundMap[key];
+if (url) {
+pendingKeys.delete(key);
+setCached(c.word, url);
+notifyReady(key, url);
+} else {
+pendingKeys.delete(key);
+stillMissing.push(c);
+}
+});
+refreshCacheLabel();
+if (stillMissing.length) queueGeminiFallback(stillMissing.slice(0, 6));
+}).catch(function() {
+missing.forEach(function(c) { pendingKeys.delete(normalizeKey(c.word)); });
+}).finally(function() {
+batchInFlight = false;
+updateChip();
+});
+});
+}
+
+function requestImage(card, onReady) {
+if (!card || !card.word) return;
+var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
+var key = normalizeKey(card.word);
 getCached(card.word).then(function(cached) {
 if (cached) {
 if (typeof onReady === 'function') onReady(cached, card.word);
 return;
 }
-if (!apiKey || !enabled || pendingKeys.has(key)) return;
-pendingKeys.add(key);
-queue.push({ card: card, apiKey: apiKey, onReady: onReady });
-processQueue();
+if (!enabled || failedKeys.has(key)) return;
+addCallback(key, card.word, onReady);
+if (pendingKeys.has(key)) return;
+prefetch([card]);
 });
 }
 
-function prefetch(cards) {
-var apiKey = safeGetLS(LS_API_KEY).trim();
-var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
-if (!apiKey || !enabled || !Array.isArray(cards)) return;
-cards.slice(0, 6).forEach(function(c) { requestImage(c, null); });
-}
-
-return { requestImage: requestImage, prefetch: prefetch, countCached: countCached, clearCache: clearCache };
+return { requestImage: requestImage, prefetch: prefetch, countCached: countCached, clearCache: clearCache, evict: evict };
 })();
 
 // =====================================================================
@@ -1891,12 +2169,95 @@ playSpeedUp: function() { play('speed'); }
 })();
 
 // =====================================================================
-// 7. SPEECH ENGINE (Gemini TTS + Instant Web Speech Fallback)
+// 7. SPEECH ENGINE (Gemini 3.8 TTS + IndexedDB 30-Word Prefetch + Web Speech Fallback)
 // =====================================================================
 var SpeechEngine = (function() {
-var ttsCache = new Map();
+var DB_NAME = 'novma_tts_cache_v1';
+var STORE_NAME = 'audio';
+var VOICE_NAME = 'Kore';
+var dbPromise = null;
+var memCache = new Map();
+var inFlight = new Map();
+var prefetchQueue = [];
+var queuedKeys = new Set();
+var activePrefetchCount = 0;
+var workingRoute = null;
+var authFailedKey = '';
 var activeAudio = null;
 var speakSeq = 0;
+
+var TTS_ROUTES = [
+{ type: 'interactions', model: 'gemini-3.8-flash-lite-tts' },
+{ type: 'interactions', model: 'gemini-3.8-flash-tts' },
+{ type: 'generateContent', model: 'gemini-3.8-flash-lite-tts' },
+{ type: 'generateContent', model: 'gemini-3.8-flash-tts' }
+];
+
+function getDb() {
+if (dbPromise) return dbPromise;
+dbPromise = new Promise(function(resolve) {
+try {
+if (!window.indexedDB) { resolve(null); return; }
+var req = window.indexedDB.open(DB_NAME, 1);
+req.onupgradeneeded = function(e) {
+var db = e.target.result;
+if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+};
+req.onsuccess = function(e) { resolve(e.target.result); };
+req.onerror = function() { resolve(null); };
+} catch (e) { resolve(null); }
+});
+return dbPromise;
+}
+
+function cleanWord(rawText, isFullSentence) {
+if (!rawText) return '';
+return isFullSentence
+? String(rawText).trim()
+: String(rawText).split('/')[0].replace(/\(.*?\)/g, '').trim();
+}
+
+function cacheKeyOf(clean) {
+return clean.toLowerCase();
+}
+
+function getCachedUrl(key) {
+if (memCache.has(key)) return Promise.resolve(memCache.get(key));
+return getDb().then(function(db) {
+if (!db) return null;
+return new Promise(function(resolve) {
+try {
+var tx = db.transaction(STORE_NAME, 'readonly');
+var req = tx.objectStore(STORE_NAME).get(key);
+req.onsuccess = function() {
+if (req.result) {
+try {
+var url = URL.createObjectURL(req.result);
+memCache.set(key, url);
+resolve(url);
+return;
+} catch (e) {}
+}
+resolve(null);
+};
+req.onerror = function() { resolve(null); };
+} catch (e) { resolve(null); }
+});
+});
+}
+
+function storeBlob(key, blob) {
+var url = URL.createObjectURL(blob);
+memCache.set(key, url);
+getDb().then(function(db) {
+if (!db) return;
+try {
+var tx = db.transaction(STORE_NAME, 'readwrite');
+tx.objectStore(STORE_NAME).put(blob, key);
+} catch (e) {}
+});
+return url;
+}
 
 function stopAll() {
 speakSeq += 1;
@@ -1912,17 +2273,28 @@ function markSpeaking(active) {
 document.querySelectorAll('.speaker-btn').forEach(function(b) { b.classList.toggle('speaking', !!active); });
 }
 
-function pcmBase64ToWavUrl(b64) {
+function base64ToAudioBlob(b64, mimeType) {
 var raw = atob(b64);
-var pcmLen = raw.length;
-var sr = 24000;
-var buffer = new ArrayBuffer(44 + pcmLen);
+var len = raw.length;
+var bytes = new Uint8Array(len);
+for (var i = 0; i < len; i++) bytes[i] = raw.charCodeAt(i);
+
+var mt = String(mimeType || '').toLowerCase();
+var hasRiffHeader = len >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+var isContainer = hasRiffHeader || /audio\/(wav|x-wav|mpeg|mp3|ogg|webm|mp4)/.test(mt);
+if (isContainer) {
+return new Blob([bytes], { type: (mt.split(';')[0] || 'audio/wav') });
+}
+
+var rateMatch = mt.match(/rate=(\d+)/i);
+var sr = rateMatch ? Number(rateMatch[1]) : 24000;
+var buffer = new ArrayBuffer(44 + len);
 var view = new DataView(buffer);
 var writeStr = function(off, str) {
-for (var i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+for (var j = 0; j < str.length; j++) view.setUint8(off + j, str.charCodeAt(j));
 };
 writeStr(0, 'RIFF');
-view.setUint32(4, 36 + pcmLen, true);
+view.setUint32(4, 36 + len, true);
 writeStr(8, 'WAVE');
 writeStr(12, 'fmt ');
 view.setUint32(16, 16, true);
@@ -1933,9 +2305,197 @@ view.setUint32(28, sr * 2, true);
 view.setUint16(32, 2, true);
 view.setUint16(34, 16, true);
 writeStr(36, 'data');
-view.setUint32(40, pcmLen, true);
-for (var i = 0; i < pcmLen; i++) view.setUint8(44 + i, raw.charCodeAt(i));
-return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+view.setUint32(40, len, true);
+new Uint8Array(buffer, 44).set(bytes);
+return new Blob([buffer], { type: 'audio/wav' });
+}
+
+function getOrderedRoutes() {
+if (!workingRoute) return TTS_ROUTES;
+var first = workingRoute;
+return [first].concat(TTS_ROUTES.filter(function(r) { return !(r.type === first.type && r.model === first.model); }));
+}
+
+function sleepMs(ms) {
+return new Promise(function(resolve) { setTimeout(resolve, ms); });
+}
+
+function extractInteractionsAudio(data) {
+var steps = (data && data.steps) || [];
+for (var s = steps.length - 1; s >= 0; s--) {
+if (!steps[s] || steps[s].type !== 'model_output') continue;
+var content = steps[s].content || [];
+for (var c = content.length - 1; c >= 0; c--) {
+if (content[c] && content[c].type === 'audio' && content[c].data) {
+return { data: content[c].data, mimeType: content[c].mime_type || 'audio/wav' };
+}
+}
+}
+return null;
+}
+
+function extractGenerateContentAudio(data) {
+var parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+for (var i = 0; i < parts.length; i++) {
+if (parts[i] && parts[i].inlineData && parts[i].inlineData.data) {
+return { data: parts[i].inlineData.data, mimeType: parts[i].inlineData.mimeType || 'audio/l16;rate=24000' };
+}
+}
+return null;
+}
+
+async function fetchRouteOnce(route, text, apiKey) {
+var headers = { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
+if (route.type === 'interactions') {
+var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+method: 'POST',
+headers: headers,
+body: JSON.stringify({
+model: route.model,
+input: [{ type: 'user_input', content: [{ type: 'text', text: text }] }],
+response_format: { type: 'audio', mime_type: 'audio/wav' },
+generation_config: { speech_config: [{ voice: VOICE_NAME }] }
+})
+});
+if (!resp.ok) return { ok: false, status: resp.status };
+var idata = await resp.json();
+var iaudio = extractInteractionsAudio(idata);
+return iaudio ? { ok: true, audio: iaudio } : { ok: false, status: 0 };
+}
+var gresp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + route.model + ':generateContent', {
+method: 'POST',
+headers: headers,
+body: JSON.stringify({
+contents: [{ parts: [{ text: text }] }],
+generationConfig: {
+responseModalities: ['AUDIO'],
+speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE_NAME } } }
+}
+})
+});
+if (!gresp.ok) return { ok: false, status: gresp.status };
+var gdata = await gresp.json();
+var gaudio = extractGenerateContentAudio(gdata);
+return gaudio ? { ok: true, audio: gaudio } : { ok: false, status: 0 };
+}
+
+async function ensureWordAudio(clean) {
+var key = cacheKeyOf(clean);
+var cached = await getCachedUrl(key);
+if (cached) return cached;
+if (inFlight.has(key)) return inFlight.get(key);
+
+var apiKey = safeGetLS(LS_API_KEY).trim();
+if (!apiKey || apiKey === authFailedKey) return null;
+
+var p = (async function() {
+var routes = getOrderedRoutes();
+for (var r = 0; r < routes.length; r++) {
+var route = routes[r];
+try {
+var result = await fetchRouteOnce(route, clean, apiKey);
+if (result.ok && result.audio && result.audio.data) {
+workingRoute = route;
+var blob = base64ToAudioBlob(result.audio.data, result.audio.mimeType);
+return storeBlob(key, blob);
+}
+if (result.status === 401 || result.status === 403) {
+authFailedKey = apiKey;
+prefetchQueue = [];
+queuedKeys.clear();
+return null;
+}
+if (result.status === 429) {
+await sleepMs(1400);
+var retry = await fetchRouteOnce(route, clean, apiKey);
+if (retry.ok && retry.audio && retry.audio.data) {
+workingRoute = route;
+var rblob = base64ToAudioBlob(retry.audio.data, retry.audio.mimeType);
+return storeBlob(key, rblob);
+}
+}
+} catch (e) {}
+}
+return null;
+})().finally(function() {
+inFlight.delete(key);
+});
+
+inFlight.set(key, p);
+return p;
+}
+
+function pumpPrefetchQueue() {
+var apiKey = safeGetLS(LS_API_KEY).trim();
+if (!apiKey || apiKey === authFailedKey) {
+prefetchQueue = [];
+queuedKeys.clear();
+return;
+}
+while (activePrefetchCount < 2 && prefetchQueue.length > 0) {
+var word = prefetchQueue.shift();
+var key = cacheKeyOf(word);
+queuedKeys.delete(key);
+if (memCache.has(key)) continue;
+activePrefetchCount++;
+(function(w) {
+ensureWordAudio(w).catch(function() {}).finally(function() {
+setTimeout(function() {
+activePrefetchCount = Math.max(0, activePrefetchCount - 1);
+pumpPrefetchQueue();
+}, 140);
+});
+})(word);
+}
+}
+
+function prefetch(cards, priorityWord) {
+var apiKey = safeGetLS(LS_API_KEY).trim();
+if (!apiKey || !Array.isArray(cards) || !cards.length) return;
+if (apiKey !== authFailedKey && authFailedKey) authFailedKey = '';
+if (apiKey === authFailedKey) return;
+
+var seen = {};
+var ordered = [];
+var pushClean = function(raw) {
+var c = cleanWord(raw, false);
+if (!c) return;
+var k = cacheKeyOf(c);
+if (seen[k]) return;
+seen[k] = true;
+ordered.push({ clean: c, key: k });
+};
+if (priorityWord) pushClean(priorityWord);
+cards.slice(0, ROUND_LIMIT).forEach(function(card) {
+if (card && card.word) pushClean(card.word);
+});
+if (!ordered.length) return;
+
+Promise.all(ordered.map(function(item) {
+return getCachedUrl(item.key).then(function(url) { return url ? null : item; });
+})).then(function(missing) {
+var pClean = priorityWord ? cleanWord(priorityWord, false) : '';
+var pKey = pClean ? cacheKeyOf(pClean) : '';
+missing.forEach(function(item) {
+if (!item || memCache.has(item.key) || inFlight.has(item.key)) return;
+if (queuedKeys.has(item.key)) {
+if (item.key === pKey) {
+prefetchQueue = prefetchQueue.filter(function(w) { return cacheKeyOf(w) !== pKey; });
+prefetchQueue.unshift(item.clean);
+}
+return;
+}
+queuedKeys.add(item.key);
+if (item.key === pKey) prefetchQueue.unshift(item.clean);
+else prefetchQueue.push(item.clean);
+});
+pumpPrefetchQueue();
+});
+}
+
+function resetAuthState() {
+authFailedKey = '';
+workingRoute = null;
 }
 
 function speakWebSpeech(text, mySeq) {
@@ -1952,64 +2512,51 @@ window.speechSynthesis.speak(u);
 } catch (e) { markSpeaking(false); }
 }
 
+async function playAudioUrl(url, mySeq) {
+var a = new Audio(url);
+activeAudio = a;
+markSpeaking(true);
+a.onended = function() { if (mySeq === speakSeq) markSpeaking(false); };
+a.onerror = function() { if (mySeq === speakSeq) markSpeaking(false); };
+await a.play();
+}
+
 async function speak(rawText, isFullSentence) {
-if (!rawText) return;
-var clean = isFullSentence
-? String(rawText).trim()
-: String(rawText).split('/')[0].replace(/\(.*?\)/g, '').trim();
+var clean = cleanWord(rawText, isFullSentence);
 if (!clean) return;
 stopAll();
 var mySeq = speakSeq;
 SoundEngine.unlock();
 
-var key = clean.toLowerCase();
-if (ttsCache.has(key)) {
+var key = cacheKeyOf(clean);
+var cachedUrl = await getCachedUrl(key);
+if (mySeq !== speakSeq) return;
+if (cachedUrl) {
 try {
-var ca = new Audio(ttsCache.get(key));
-activeAudio = ca;
-markSpeaking(true);
-ca.onended = function() { if (mySeq === speakSeq) markSpeaking(false); };
-await ca.play();
+await playAudioUrl(cachedUrl, mySeq);
 return;
-} catch (e) {}
+} catch (e) {
+if (e && e.name === 'NotAllowedError') { markSpeaking(false); return; }
+}
 }
 
 var apiKey = safeGetLS(LS_API_KEY).trim();
 if (apiKey && !isFullSentence) {
+var url = await ensureWordAudio(clean);
+if (mySeq !== speakSeq) return;
+if (url) {
 try {
-var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(apiKey), {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({
-contents: [{ parts: [{ text: clean }] }],
-generationConfig: {
-responseModalities: ['AUDIO'],
-speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
-}
-})
-});
-if (mySeq !== speakSeq) return;
-if (resp.ok) {
-var data = await resp.json();
-var b64 = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].inlineData && data.candidates[0].content.parts[0].inlineData.data;
-if (b64) {
-var wavUrl = pcmBase64ToWavUrl(b64);
-ttsCache.set(key, wavUrl);
-if (mySeq !== speakSeq) return;
-var a = new Audio(wavUrl);
-activeAudio = a;
-markSpeaking(true);
-a.onended = function() { if (mySeq === speakSeq) markSpeaking(false); };
-await a.play();
+await playAudioUrl(url, mySeq);
 return;
+} catch (e) {
+if (e && e.name === 'NotAllowedError') { markSpeaking(false); return; }
 }
 }
-} catch (e) {}
 }
 if (mySeq === speakSeq) speakWebSpeech(clean, mySeq);
 }
 
-return { speak: speak, stopAll: stopAll };
+return { speak: speak, stopAll: stopAll, prefetch: prefetch, resetAuthState: resetAuthState };
 })();
 
 // =====================================================================
@@ -2391,7 +2938,11 @@ updateHeader();
 if (mode === 'flashcards') renderFlashcard();
 else if (mode === 'quiz') renderQuiz();
 else if (mode === 'wordguess') renderWordGuess();
-else if (mode === 'imagematch') renderImageMatch();
+else if (mode === 'imagematch') {
+ImageMatchPipeline.prefetch(state.imgQueue);
+renderImageMatch();
+}
+SpeechEngine.prefetch(state.deck, getCurrentCard().word);
 }
 
 // =====================================================================
@@ -2670,13 +3221,18 @@ tile.appendChild(svgLayer);
 var imgEl = document.createElement('img');
 imgEl.className = 'img-tile-photo';
 imgEl.alt = opt.word;
+imgEl.referrerPolicy = 'no-referrer';
+imgEl.decoding = 'async';
 tile.appendChild(imgEl);
 
-ImageMatchPipeline.requestImage(opt, function(dataUrl, wordName) {
+ImageMatchPipeline.requestImage(opt, function(photoUrl, wordName) {
 if (imgEl && tile.isConnected && tile.dataset.word === wordName) {
 imgEl.onload = function() { imgEl.classList.add('loaded'); };
-imgEl.onerror = function() { imgEl.classList.remove('loaded'); };
-imgEl.src = dataUrl;
+imgEl.onerror = function() {
+imgEl.classList.remove('loaded');
+ImageMatchPipeline.evict(wordName);
+};
+imgEl.src = photoUrl;
 }
 });
 
@@ -2859,7 +3415,126 @@ panelsBox.appendChild(panel);
 // =====================================================================
 // 16. AI CARD GENERATOR & SHUFFLE POPOVER
 // =====================================================================
+function parseAiCardsJson(rawText) {
+if (!rawText || typeof rawText !== 'string') return null;
+var cleaned = rawText.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+if (!cleaned) return null;
+
+var extractArray = function(parsed) {
+if (Array.isArray(parsed)) return parsed;
+if (parsed && typeof parsed === 'object') {
+if (Array.isArray(parsed.cards)) return parsed.cards;
+if (Array.isArray(parsed.items)) return parsed.items;
+if (Array.isArray(parsed.words)) return parsed.words;
+var keys = Object.keys(parsed);
+for (var i = 0; i < keys.length; i++) {
+if (Array.isArray(parsed[keys[i]])) return parsed[keys[i]];
+}
+}
+return null;
+};
+
+try {
+var direct = extractArray(JSON.parse(cleaned));
+if (direct && direct.length) return direct;
+} catch (e) {}
+
+var firstBracket = cleaned.indexOf('[');
+var lastBracket = cleaned.lastIndexOf(']');
+if (firstBracket !== -1 && lastBracket > firstBracket) {
+try {
+var sliced = extractArray(JSON.parse(cleaned.slice(firstBracket, lastBracket + 1)));
+if (sliced && sliced.length) return sliced;
+} catch (e) {}
+}
+
+// Recover complete JSON card objects if output was truncated mid-array
+var recovered = [];
+var depth = 0;
+var inStr = false;
+var esc = false;
+var start = -1;
+for (var idx = 0; idx < cleaned.length; idx++) {
+var ch = cleaned[idx];
+if (esc) { esc = false; continue; }
+if (ch === '\\' && inStr) { esc = true; continue; }
+if (ch === '"') { inStr = !inStr; continue; }
+if (inStr) continue;
+if (ch === '{') {
+if (depth === 0) start = idx;
+depth++;
+} else if (ch === '}') {
+depth--;
+if (depth === 0 && start !== -1) {
+try {
+var obj = JSON.parse(cleaned.slice(start, idx + 1));
+if (obj && obj.word && obj.meaning) recovered.push(obj);
+} catch (e) {}
+start = -1;
+}
+}
+}
+return recovered.length ? recovered : null;
+}
+
+function buildAiDeckPrompt(topic, diff, excludeList, includeSvg) {
+var fields = 'word, typeWord (uppercase A-Z and spaces), meaning (Turkish), category (uppercase short label), hint (short Turkish clue), example (natural English sentence using word), iconCategory (one of: food,travel,work,tech,nature,sport,health,clothes,city,music,study,finance,emotion,time,animal,tools,home,abstract), imagePrompt (short clean photo search/studio prompt, no text)';
+if (includeSvg) {
+fields += ', svgMarkup (compact single-line inline SVG <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"> with 3-5 simple colorful shapes, no text, under 300 chars)';
+}
+return 'Generate exactly 30 unique English-Turkish vocabulary flashcards about "' + topic + '" at CEFR level ' + diff + '. '
++ (excludeList ? 'DO NOT include: ' + excludeList + '. ' : '')
++ 'Return ONLY a JSON array of 30 objects with keys: ' + fields + '. No markdown fences or extra text.';
+}
+
+function buildAiCardsSchema(includeSvg) {
+var props = {
+word: { type: 'STRING' },
+typeWord: { type: 'STRING' },
+meaning: { type: 'STRING' },
+category: { type: 'STRING' },
+hint: { type: 'STRING' },
+example: { type: 'STRING' },
+iconCategory: { type: 'STRING' },
+imagePrompt: { type: 'STRING' }
+};
+var req = ['word', 'typeWord', 'meaning', 'category', 'hint', 'example', 'iconCategory', 'imagePrompt'];
+if (includeSvg) {
+props.svgMarkup = { type: 'STRING' };
+}
+return {
+type: 'ARRAY',
+items: {
+type: 'OBJECT',
+properties: props,
+required: req
+}
+};
+}
+
+function mapAiCards(arr, topic) {
+return arr.slice(0, 30).map(function(item, i) {
+var w = String(item.word || '').trim();
+var tw = String(item.typeWord || w.split('/')[0]).toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
+return {
+id: 'ai_' + Date.now() + '_' + i,
+word: w,
+typeWord: tw || 'WORD',
+meaning: String(item.meaning || '').trim(),
+category: String(item.category || topic).toUpperCase().slice(0, 14),
+hint: String(item.hint || '').trim(),
+example: String(item.example || ('We use ' + w + ' often.')).trim(),
+iconCategory: String(item.iconCategory || 'abstract').toLowerCase(),
+imagePrompt: String(item.imagePrompt || '').trim(),
+svgMarkup: sanitizeSvgMarkup(item.svgMarkup || ''),
+topic: topic
+};
+}).filter(function(x) { return x.word && x.meaning; });
+}
+
+var aiGenerating = false;
 async function generateCustomDeck(topic, excludeCurrent) {
+if (aiGenerating) return false;
 var apiKey = safeGetLS(LS_API_KEY).trim();
 if (!apiKey) {
 openModal('settingsModal');
@@ -2872,60 +3547,100 @@ var t = (topic || state.deckName || 'Everyday English').trim();
 var diff = (el('aiDifficultySelect') && el('aiDifficultySelect').value) || 'B1-B2';
 var excludeList = excludeCurrent ? state.deck.map(function(c) { return c.word; }).join(', ') : '';
 
-var prompt = 'Generate exactly 30 unique English-Turkish vocabulary flashcards about "' + t + '" at CEFR level ' + diff + '. '
-+ (excludeList ? 'DO NOT include: ' + excludeList + '. ' : '')
-+ 'Return ONLY a JSON array of 30 objects with keys: word, typeWord (uppercase A-Z and spaces), meaning (Turkish), category (uppercase), hint (Turkish clue), example (natural English sentence using word), iconCategory (one of: food,travel,work,tech,nature,sport,health,clothes,city,music,study,finance,emotion,time,animal,tools,home,abstract), imagePrompt (short bright studio photo prompt, no text), svgMarkup (vibrant inline SVG <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">...</svg>). No markdown fences.';
+var loadingBox = el('aiLoadingBox');
+var genBtn = el('btnGenerateAI');
+aiGenerating = true;
+if (loadingBox) loadingBox.classList.remove('hidden');
+if (genBtn) genBtn.disabled = true;
 
-el('aiLoadingBox').classList.remove('hidden');
-var models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-for (var m = 0; m < models.length; m++) {
+var models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+var lastErr = '';
 try {
-var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[m] + ':generateContent?key=' + encodeURIComponent(apiKey), {
+// Pass 1: compact inline SVG; Pass 2 (only if parse fails): fast JSON without SVG
+var attempts = [
+{ includeSvg: true, useSchema: true, useThinking: true },
+{ includeSvg: true, useSchema: false, useThinking: false },
+{ includeSvg: false, useSchema: true, useThinking: false }
+];
+for (var m = 0; m < models.length; m++) {
+var model = models[m];
+var isReasoning = model.indexOf('hydrogen') !== -1;
+for (var a = 0; a < attempts.length; a++) {
+var opt = attempts[a];
+if (opt.useThinking && isReasoning) continue;
+var genCfg = {
+responseMimeType: 'application/json',
+maxOutputTokens: 16384
+};
+if (opt.useSchema) genCfg.responseSchema = buildAiCardsSchema(opt.includeSvg);
+if (opt.useThinking) genCfg.thinkingConfig = { thinkingBudget: 0 };
+
+try {
+var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
 method: 'POST',
-headers: { 'Content-Type': 'application/json' },
+headers: {
+'Content-Type': 'application/json',
+'x-goog-api-key': apiKey
+},
 body: JSON.stringify({
-contents: [{ parts: [{ text: prompt }] }],
-generationConfig: { responseMimeType: 'application/json' }
+contents: [{ parts: [{ text: buildAiDeckPrompt(t, diff, excludeList, opt.includeSvg) }] }],
+generationConfig: genCfg
 })
 });
-if (!resp.ok) continue;
+if (!resp.ok) {
+var errBody = await resp.json().catch(function() { return {}; });
+var errDetail = (errBody && errBody.error && errBody.error.message) || resp.statusText || '';
+lastErr = 'HTTP ' + resp.status + (errDetail ? ': ' + errDetail : '');
+console.warn('[NOVMA AI Deck]', model, lastErr);
+if (resp.status === 401 || resp.status === 403) {
+throw new Error(lastErr);
+}
+if (resp.status === 429) {
+await new Promise(function(r) { setTimeout(r, 900); });
+break;
+}
+if (resp.status === 400) continue;
+break;
+}
 var data = await resp.json();
-var rawText = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-if (!rawText) continue;
-var arr = JSON.parse(String(rawText).replace(/```json|```/g, '').trim());
+var parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+var rawText = parts.filter(function(p) { return p && !p.thought && typeof p.text === 'string'; }).map(function(p) { return p.text; }).join('').trim();
+if (!rawText) {
+lastErr = 'Boş yanıt döndü';
+continue;
+}
+var arr = parseAiCardsJson(rawText);
 if (Array.isArray(arr) && arr.length >= 5) {
+var mapped = mapAiCards(arr, t);
+if (mapped.length >= 5) {
 state.deckName = t;
-state.deck = arr.slice(0, 30).map(function(item, i) {
-var w = String(item.word || '').trim();
-var tw = String(item.typeWord || w.split('/')[0]).toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
-return {
-id: 'ai_' + Date.now() + '_' + i,
-word: w,
-typeWord: tw || 'WORD',
-meaning: String(item.meaning || '').trim(),
-category: String(item.category || t).toUpperCase().slice(0, 14),
-hint: String(item.hint || '').trim(),
-example: String(item.example || ('We use ' + w + ' often.')).trim(),
-iconCategory: String(item.iconCategory || 'abstract').toLowerCase(),
-imagePrompt: String(item.imagePrompt || '').trim(),
-svgMarkup: sanitizeSvgMarkup(item.svgMarkup || ''),
-topic: t
-};
-}).filter(function(x) { return x.word && x.meaning; });
-
-el('aiLoadingBox').classList.add('hidden');
+state.deck = mapped;
 closeModal('settingsModal');
 SoundEngine.playSuccess();
 setMode(state.mode);
 ImageMatchPipeline.prefetch(state.deck);
+SpeechEngine.prefetch(state.deck, getCurrentCard().word);
 showToast('✨ AI ile ' + state.deck.length + ' yeni kart üretildi!', 'ok');
 return true;
 }
-} catch (e) {}
 }
-el('aiLoadingBox').classList.add('hidden');
+lastErr = 'Geçersiz JSON yanıtı';
+console.warn('[NOVMA AI Deck] parse failed on', model, rawText.slice(0, 200));
+} catch (err) {
+lastErr = (err && err.message) || 'Bağlantı hatası';
+console.warn('[NOVMA AI Deck] error on', model, lastErr);
+if (/HTTP 40[13]/.test(lastErr)) break;
+}
+}
+if (/HTTP 40[13]/.test(lastErr)) break;
+}
+} finally {
+aiGenerating = false;
+if (loadingBox) loadingBox.classList.add('hidden');
+if (genBtn) genBtn.disabled = false;
+}
 SoundEngine.playWrong();
-showToast('⚠️ AI üretimi başarısız oldu.', 'wrong');
+showToast('⚠️ AI üretimi başarısız' + (lastErr ? ' (' + lastErr.slice(0, 56) + ')' : '.'), 'wrong');
 return false;
 }
 
@@ -3068,7 +3783,11 @@ showToast('🔀 Deste karıştırıldı!', 'normal');
 if (state.mode === 'flashcards') renderFlashcard();
 else if (state.mode === 'quiz') renderQuiz();
 else if (state.mode === 'wordguess') renderWordGuess();
-else if (state.mode === 'imagematch') renderImageMatch();
+else if (state.mode === 'imagematch') {
+ImageMatchPipeline.prefetch(state.imgQueue);
+renderImageMatch();
+}
+SpeechEngine.prefetch(state.deck, getCurrentCard().word);
 });
 on('btnPopAiRefresh', 'click', function() {
 closeShufflePopover();
@@ -3208,12 +3927,16 @@ on('btnSaveApiKey', 'click', function() {
 var val = String(el('inputGeminiKey').value || '').trim();
 if (!val) { showToast('Geçerli bir anahtar gir', 'wrong'); return; }
 safeSetLS(LS_API_KEY, val);
+SpeechEngine.resetAuthState();
 updateApiSettingsUI();
 SoundEngine.playSuccess();
+SpeechEngine.prefetch(state.deck, getCurrentCard().word);
+if (safeGetLS(LS_AI_IMAGES) !== 'false') ImageMatchPipeline.prefetch(state.deck);
 showToast('🔑 API anahtarı kaydedildi', 'ok');
 });
 on('btnDeleteApiKey', 'click', function() {
 safeRemoveLS(LS_API_KEY);
+SpeechEngine.resetAuthState();
 updateApiSettingsUI();
 showToast('🗑️ API anahtarı silindi', 'normal');
 });
@@ -3221,6 +3944,7 @@ on('btnToggleAiImages', 'click', function() {
 var cur = safeGetLS(LS_AI_IMAGES) !== 'false';
 safeSetLS(LS_AI_IMAGES, cur ? 'false' : 'true');
 updateApiSettingsUI();
+if (!cur) ImageMatchPipeline.prefetch(state.deck);
 showToast(!cur ? '✨ AI Görseller Açık' : 'AI Görseller Kapalı', 'normal');
 });
 on('btnClearAiImageCache', 'click', function() {
@@ -3300,6 +4024,8 @@ updateApiSettingsUI();
 updateRewardSettingsUI();
 updateHeader();
 renderFlashcard();
+SpeechEngine.prefetch(state.deck, getCurrentCard().word);
+ImageMatchPipeline.prefetch(state.deck);
 });
 </script>
 </body>
