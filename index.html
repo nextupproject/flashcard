@@ -15,6 +15,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<script>
+try {
+  if (location.search.indexOf('embed=1') !== -1 || window.self !== window.top) {
+    document.documentElement.classList.add('is-embedded');
+  }
+} catch (e) {
+  document.documentElement.classList.add('is-embedded');
+}
+</script>
 <style>
 /* =====================================================================
 LOCKED NOVMA 3D PURPLE-WHITE THEME & LAYOUT
@@ -599,6 +608,53 @@ justify-content: center;
 .custom-scroll::-webkit-scrollbar { width: 5px; }
 .custom-scroll::-webkit-scrollbar-track { background: transparent; }
 .custom-scroll::-webkit-scrollbar-thumb { background: #ddd6fe; border-radius: 99px; }
+
+/* Embedded iframe mode (inside NOVMA Games) — eliminate leaked safe-area top gap & prevent game overlap */
+html.is-embedded .app-shell {
+  padding-top: 0 !important;
+}
+html.is-embedded .app-shell > header {
+  padding-top: 8px !important;
+  padding-bottom: 6px !important;
+  gap: 6px !important;
+}
+html.is-embedded #toastBanner {
+  top: 54px !important;
+}
+html.is-embedded .safe-bottom-pad {
+  padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+}
+html.is-embedded #countdownFooter {
+  padding-top: 4px !important;
+}
+@media (max-height: 760px) {
+  .app-shell > header { padding-top: 8px !important; padding-bottom: 6px !important; gap: 6px !important; }
+  .novma-icon-btn { width: 40px !important; height: 40px !important; }
+  #viewQuiz { gap: 10px !important; }
+  #viewQuiz .novma-card { padding: 14px 16px !important; gap: 8px !important; }
+  #quizVisual { width: clamp(92px, 24vw, 124px) !important; height: clamp(92px, 24vw, 124px) !important; padding: 8px !important; }
+  #quizWordPrompt { font-size: clamp(1.55rem, 6.2vw, 2.05rem) !important; }
+  #viewQuiz #quizOptionsContainer { gap: 8px !important; }
+  #viewQuiz #quizOptionsContainer button { padding-top: 11px !important; padding-bottom: 11px !important; }
+  #viewWordGuess .novma-card { padding: 12px 14px 14px !important; gap: 10px !important; }
+  .wg-icon-box { width: 58px !important; height: 58px !important; min-width: 58px !important; min-height: 58px !important; border-radius: 16px !important; }
+  .kb-key { height: 43px !important; font-size: 16.5px !important; }
+  #wgKeyboard { gap: 5px !important; }
+  #countdownFooter .countdown-capsule { height: 44px !important; }
+  #viewImageMatch { gap: 8px !important; }
+  #viewImageMatch .novma-card { padding: 10px 14px !important; }
+  #viewImageMatch #imgWordPrompt { font-size: 24px !important; }
+  #imgGrid { gap: 8px !important; }
+}
+/* Safe anti-clip scrolling across all 4 games */
+main { min-height: 0 !important; }
+#viewFlashcards, #viewQuiz, #viewWordGuess, #viewImageMatch { min-height: 0 !important; }
+#viewQuiz, #viewImageMatch { justify-content: flex-start !important; overflow-y: auto !important; padding-top: 6px !important; padding-bottom: 8px !important; -webkit-overflow-scrolling: touch; }
+#viewQuiz > :first-child, #viewImageMatch > :first-child { margin-top: auto; }
+#viewQuiz > :last-child, #viewImageMatch > :last-child { margin-bottom: auto; }
+#viewWordGuess > div:nth-child(2) { overflow-y: auto !important; justify-content: flex-start !important; -webkit-overflow-scrolling: touch; }
+#viewWordGuess > div:nth-child(2) > .novma-card { margin-top: auto; margin-bottom: auto; }
+#flashcardStage { min-height: 280px !important; max-height: 58vh !important; }
 </style>
 </head>
 <body>
