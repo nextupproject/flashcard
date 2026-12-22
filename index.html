@@ -1,0 +1,3306 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NOVMA Games">
+<meta name="theme-color" content="#4e44de">
+<!-- Inline SVG Fallback Icon (Purple Speech Bubble + Gamepad) -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23665cf5'/%3E%3Cstop offset='100%25' stop-color='%23493fd8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M90 34c-31 0-56 22-56 50 0 11 4 21 11 29l-8 23c-1 3 2 6 5 5l24-8c7 3 15 4 24 4 31 0 56-22 56-50s-25-53-56-53z' fill='%23ffffff'/%3E%3Crect x='55' y='65' width='70' height='40' rx='20' fill='%234e43e0'/%3E%3Cpath d='M73 77v16M65 85h16' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='103' cy='81' r='4' fill='%23ffffff'/%3E%3Ccircle cx='111' cy='89' r='4' fill='%23ffffff'/%3E%3C/svg%3E">
+<title>NOVMA Flashcards & Games</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+LOCKED NOVMA 3D PURPLE-WHITE THEME & LAYOUT
+===================================================================== */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+button, a, [role="button"], .kb-key, .novma-icon-btn, .btn-3d, .shuffle-btn, .lib-topic-chip {
+touch-action: manipulation;
+user-select: none;
+-webkit-user-select: none;
+}
+input, textarea, select {
+user-select: text;
+-webkit-user-select: text;
+}
+html, body {
+margin: 0;
+padding: 0;
+height: 100dvh;
+width: 100%;
+overflow: hidden;
+overscroll-behavior: none;
+font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+background: linear-gradient(160deg, #f6f2ff 0%, #eae2ff 100%);
+color: #1e1b4b;
+}
+
+/* STRICT OVERLAY / MODAL SAFETY */
+.modal-overlay,
+.reward-overlay,
+.shuffle-popover {
+display: none;
+pointer-events: none;
+}
+.modal-overlay.is-open,
+.reward-overlay.is-open,
+.shuffle-popover.is-open {
+display: flex;
+pointer-events: auto;
+}
+
+.orb {
+position: fixed;
+border-radius: 9999px;
+filter: blur(64px);
+pointer-events: none !important;
+z-index: 0;
+opacity: 0.48;
+}
+.orb-1 { width: 260px; height: 260px; top: -80px; left: -70px; background: #ddd6fe; }
+.orb-2 { width: 280px; height: 280px; bottom: -90px; right: -80px; background: #c4b5fd; }
+
+#left-glow, #right-glow {
+position: fixed;
+top: 0;
+bottom: 0;
+width: 110px;
+opacity: 0;
+pointer-events: none !important;
+z-index: 30;
+transition: opacity 0.16s ease;
+}
+#left-glow { left: 0; background: linear-gradient(90deg, rgba(239,68,68,0.46) 0%, rgba(239,68,68,0) 100%); }
+#right-glow { right: 0; background: linear-gradient(270deg, rgba(16,185,129,0.46) 0%, rgba(16,185,129,0) 100%); }
+
+.app-shell {
+width: 100%;
+max-width: 460px;
+height: 100dvh;
+margin: 0 auto;
+display: flex;
+flex-direction: column;
+overflow: hidden;
+position: relative;
+z-index: 1;
+padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom-pad { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+
+/* Header Circular 44px 3D Buttons */
+.novma-icon-btn {
+width: 44px;
+height: 44px;
+border-radius: 9999px;
+background: #ffffff;
+border: 1.5px solid #eae2ff;
+box-shadow: 0 5px 14px rgba(108, 43, 217, 0.12), 0 1px 2px rgba(108, 43, 217, 0.06);
+color: #6c2bd9;
+display: flex;
+align-items: center;
+justify-content: center;
+transition: transform 0.12s ease, background 0.16s ease, color 0.16s ease;
+cursor: pointer;
+flex-shrink: 0;
+position: relative;
+}
+.novma-icon-btn:active { transform: scale(0.92); }
+.novma-icon-btn.active-purple {
+background: linear-gradient(145deg, #7c3aed 0%, #5b4be0 100%);
+border-color: #6c2bd9;
+color: #ffffff;
+box-shadow: 0 6px 16px rgba(108, 43, 217, 0.34);
+}
+
+.shuffle-btn {
+width: 34px;
+height: 34px;
+border-radius: 9999px;
+background: #f3eeff;
+border: 1.5px solid #ddd6fe;
+box-shadow: 0 3px 0 #c4b5fd;
+color: #6c2bd9;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+font-size: 15px;
+cursor: pointer;
+transition: transform 0.12s ease;
+flex-shrink: 0;
+}
+.shuffle-btn:active { transform: translateY(2px) scale(0.94); box-shadow: 0 1px 0 #c4b5fd; }
+
+/* Modals & Overlays */
+.modal-overlay {
+position: fixed;
+inset: 0;
+z-index: 50;
+background: rgba(15, 23, 42, 0.56);
+backdrop-filter: blur(5px);
+-webkit-backdrop-filter: blur(5px);
+align-items: center;
+justify-content: center;
+padding: max(14px, env(safe-area-inset-top, 14px)) 14px max(14px, env(safe-area-inset-bottom, 14px)) 14px;
+}
+#rewardPopupOverlay { z-index: 65; background: rgba(25, 10, 58, 0.72); }
+#rewardPlayerOverlay {
+position: fixed;
+inset: 0;
+z-index: 90;
+background: #05050a;
+flex-direction: column;
+align-items: stretch;
+justify-content: space-between;
+height: 100dvh;
+width: 100%;
+}
+
+#shufflePopover {
+position: fixed;
+z-index: 80;
+width: 244px;
+border-radius: 20px;
+background: #ffffff;
+border: 1.5px solid #ddd6fe;
+box-shadow: 0 18px 42px rgba(76, 29, 149, 0.24), 0 4px 12px rgba(76, 29, 149, 0.12);
+padding: 8px;
+flex-direction: column;
+gap: 6px;
+}
+#shufflePopover.is-open { animation: popIn 0.16s ease forwards; }
+
+#toastBanner {
+position: fixed;
+top: calc(env(safe-area-inset-top, 0px) + 66px);
+left: 50%;
+transform: translateX(-50%);
+z-index: 100;
+display: none;
+pointer-events: none !important;
+padding: 10px 18px;
+border-radius: 9999px;
+color: #ffffff;
+font-size: 13px;
+font-weight: 800;
+box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+align-items: center;
+gap: 8px;
+max-width: 92vw;
+text-align: center;
+white-space: nowrap;
+}
+#toastBanner.is-open { display: flex; animation: toastBounce 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+/* 3D Flashcard */
+.card-stage {
+perspective: 1200px;
+touch-action: none;
+user-select: none;
+position: relative;
+}
+.card-swipe-wrap {
+width: 100%;
+height: 100%;
+will-change: transform, opacity;
+transform-origin: center center;
+}
+.card-flipper {
+position: relative;
+width: 100%;
+height: 100%;
+transform-style: preserve-3d;
+transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+cursor: pointer;
+}
+.card-flipper.is-flipped { transform: rotateY(180deg); }
+.card-face {
+position: absolute;
+inset: 0;
+backface-visibility: hidden;
+-webkit-backface-visibility: hidden;
+border-radius: 26px;
+overflow: hidden;
+}
+.card-face-front {
+background: #ffffff;
+border: 1.5px solid #eae2ff;
+box-shadow: 0 20px 44px rgba(108, 43, 217, 0.14), 0 5px 0 #e5dcff;
+}
+.card-face-back {
+transform: rotateY(180deg);
+background: linear-gradient(155deg, #6c2bd9 0%, #4c1d95 100%);
+border: 1.5px solid rgba(255, 255, 255, 0.22);
+box-shadow: 0 22px 48px rgba(76, 29, 149, 0.34), 0 5px 0 #3b0764;
+color: #ffffff;
+}
+.novma-card {
+border-radius: 26px;
+background: #ffffff;
+border: 1.5px solid #eae2ff;
+box-shadow: 0 14px 34px rgba(108, 43, 217, 0.11), 0 4px 0 #e5dcff;
+}
+
+/* Crisp SVG Halo Stages */
+.svg-halo-stage {
+width: clamp(128px, 34vw, 152px);
+height: clamp(128px, 34vw, 152px);
+border-radius: 28px;
+background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f3eeff 75%, #eae2ff 100%);
+border: 1.5px solid #e5dcff;
+box-shadow: inset 0 2px 10px rgba(124, 58, 237, 0.08), 0 8px 22px rgba(124, 58, 237, 0.10);
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 12px;
+flex-shrink: 0;
+}
+.svg-halo-stage svg { display: block; width: 100%; height: 100%; }
+
+.svg-halo-sm {
+width: 78px;
+height: 78px;
+border-radius: 22px;
+background: rgba(255, 255, 255, 0.18);
+border: 1.5px solid rgba(255, 255, 255, 0.28);
+padding: 9px;
+display: flex;
+align-items: center;
+justify-content: center;
+flex-shrink: 0;
+}
+.svg-halo-sm svg { display: block; width: 100%; height: 100%; }
+
+.wg-icon-box {
+width: 72px;
+height: 72px;
+min-width: 72px;
+min-height: 72px;
+border-radius: 20px;
+background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f3eeff 80%, #e5dcff 100%);
+border: 1.5px solid #ddd6fe;
+box-shadow: inset 0 1px 6px rgba(108, 43, 217, 0.08), 0 4px 12px rgba(108, 43, 217, 0.08);
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 6px;
+flex-shrink: 0;
+overflow: hidden;
+}
+.wg-icon-box svg { display: block; width: 88%; height: 88%; }
+
+.fc-main-word {
+font-size: clamp(2.1rem, 8.8vw, 3rem);
+font-weight: 900;
+line-height: 1.08;
+color: #1e1b4b;
+text-align: center;
+word-break: break-word;
+letter-spacing: -0.02em;
+}
+.fc-main-word.word-md { font-size: clamp(1.85rem, 7.6vw, 2.55rem); }
+.fc-main-word.word-lg { font-size: clamp(1.5rem, 6vw, 2.1rem); }
+
+.fc-back-word {
+font-size: clamp(1.55rem, 6.8vw, 2.15rem);
+font-weight: 900;
+line-height: 1.12;
+color: #ffffff;
+text-align: center;
+word-break: break-word;
+}
+
+.example-highlight {
+color: #fde68a;
+font-weight: 900;
+text-decoration: underline;
+text-decoration-color: rgba(253, 230, 138, 0.65);
+text-underline-offset: 3px;
+text-decoration-thickness: 2px;
+}
+
+.speaker-btn.speaking { animation: speakerPulse 0.9s ease-in-out infinite; }
+@keyframes speakerPulse {
+0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.45); }
+50% { transform: scale(1.06); box-shadow: 0 0 0 10px rgba(124, 58, 237, 0); }
+}
+
+/* 3D Glossy Action Buttons */
+.btn-3d { transition: transform 0.12s ease, box-shadow 0.12s ease; cursor: pointer; }
+.btn-3d:active { transform: translateY(4px) scale(0.95); }
+.btn-3d-red {
+width: 64px; height: 64px; border-radius: 9999px;
+background: linear-gradient(180deg, #ff5e6c 0%, #ef4444 100%);
+box-shadow: 0 6px 0 #b91c1c, 0 14px 24px -4px rgba(239, 68, 68, 0.34), inset 0 2px 3px rgba(255, 255, 255, 0.42);
+}
+.btn-3d-purple {
+width: 52px; height: 52px; border-radius: 9999px;
+background: linear-gradient(180deg, #8b5cf6 0%, #6c2bd9 100%);
+box-shadow: 0 5px 0 #4c1d95, 0 12px 20px -4px rgba(108, 43, 217, 0.34), inset 0 2px 3px rgba(255, 255, 255, 0.38);
+}
+.btn-3d-green {
+width: 64px; height: 64px; border-radius: 9999px;
+background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+box-shadow: 0 6px 0 #047857, 0 14px 24px -4px rgba(16, 185, 129, 0.34), inset 0 2px 3px rgba(255, 255, 255, 0.42);
+}
+
+.countdown-capsule {
+height: 44px;
+border-radius: 9999px;
+background: #ffffff;
+border: 1.5px solid #eae2ff;
+box-shadow: 0 8px 22px rgba(108, 43, 217, 0.10);
+}
+
+/* 2x2 Image Match Grid Tiles */
+.img-tile {
+position: relative;
+aspect-ratio: 1 / 1;
+border-radius: 22px;
+overflow: hidden;
+background: linear-gradient(145deg, #ffffff 0%, #f3eeff 100%);
+border: 3px solid #eae2ff;
+box-shadow: 0 10px 24px rgba(108, 43, 217, 0.10);
+cursor: pointer;
+transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 0;
+}
+.img-tile:active { transform: scale(0.96); }
+.img-tile-svg {
+position: absolute;
+inset: 0;
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 13%;
+}
+.img-tile-svg svg { display: block; width: 100%; height: 100%; }
+.img-tile-photo {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+object-fit: cover;
+display: block;
+z-index: 2;
+opacity: 0;
+transition: opacity 0.35s ease;
+}
+.img-tile-photo.loaded { opacity: 1; }
+.img-tile.neon-green {
+border: 4px solid #10b981 !important;
+box-shadow: 0 0 0 2px #10b981, 0 0 24px rgba(16, 185, 129, 0.65) !important;
+}
+.img-tile.neon-red {
+border: 4px solid #ef4444 !important;
+box-shadow: 0 0 0 2px #ef4444, 0 0 24px rgba(239, 68, 68, 0.65) !important;
+animation: shake 0.34s ease;
+}
+.tile-badge {
+position: absolute;
+top: 8px;
+right: 8px;
+width: 34px;
+height: 34px;
+border-radius: 9999px;
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 19px;
+font-weight: 900;
+color: #ffffff;
+z-index: 6;
+box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.tile-caption {
+position: absolute;
+left: 8px;
+right: 8px;
+bottom: 8px;
+padding: 4px 8px;
+border-radius: 9999px;
+background: rgba(30, 27, 75, 0.84);
+color: #ffffff;
+font-size: 12px;
+font-weight: 800;
+text-align: center;
+z-index: 5;
+backdrop-filter: blur(4px);
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+}
+
+/* Word Guess Letter Boxes */
+.letter-box {
+min-width: var(--tile-w, 44px);
+height: var(--tile-h, 52px);
+padding: 0 4px;
+border-radius: 13px;
+background: #ffffff;
+border: 2.5px solid #ddd6fe;
+box-shadow: 0 4px 0 #c4b5fd;
+display: flex;
+align-items: center;
+justify-content: center;
+font-weight: 900;
+font-size: var(--tile-fs, 24px);
+line-height: 1;
+color: #4c1d95;
+text-transform: uppercase;
+transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+.letter-box.revealed {
+background: #ede9fe;
+border-color: #6c2bd9;
+color: #5b21b6;
+transform: translateY(-1px);
+}
+.word-group {
+display: inline-flex;
+align-items: center;
+gap: var(--tile-gap, 6px);
+}
+
+/* 3D QWERTY Keyboard */
+.kb-key {
+height: 50px;
+border-radius: 12px;
+background: #ffffff;
+border: 1.5px solid #e5dcff;
+box-shadow: 0 3.5px 0 #c4b5fd, 0 2px 6px rgba(108, 43, 217, 0.08);
+font-weight: 800;
+font-size: 18px;
+color: #1e1b4b;
+display: flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.kb-key:active { transform: translateY(2px); box-shadow: 0 1px 0 #a78bfa; }
+.kb-key.key-right { background: #ecfdf5; border-color: #34d399; color: #047857; box-shadow: 0 3px 0 #10b981; }
+.kb-key.key-wrong { background: #fff1f2; border-color: #fda4af; color: #be123c; box-shadow: 0 2px 0 #fda4af; }
+
+/* Library Mini Collapsible Topic Chips */
+.lib-topic-chip {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+padding: 6px 11px;
+border-radius: 9999px;
+background: #ffffff;
+border: 1.5px solid #e5dcff;
+box-shadow: 0 3px 0 #ddd6fe;
+color: #4c1d95;
+font-size: 12px;
+font-weight: 800;
+cursor: pointer;
+transition: transform 0.12s ease, background 0.16s ease, color 0.16s ease;
+}
+.lib-topic-chip:active { transform: translateY(2px) scale(0.96); }
+.lib-topic-chip.is-expanded {
+background: linear-gradient(135deg, #7c3aed 0%, #5b4be0 100%);
+border-color: #6c2bd9;
+color: #ffffff;
+box-shadow: 0 4px 10px rgba(108, 43, 217, 0.28);
+}
+.lib-chip-dot { width: 8px; height: 8px; border-radius: 9999px; flex-shrink: 0; }
+.lib-chip-count {
+min-width: 18px;
+height: 18px;
+padding: 0 5px;
+border-radius: 9999px;
+background: #f3eeff;
+color: #6c2bd9;
+font-size: 10px;
+font-weight: 900;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+}
+.lib-topic-chip.is-expanded .lib-chip-count {
+background: rgba(255, 255, 255, 0.22);
+color: #ffffff;
+}
+.lib-panel-card {
+border-radius: 20px;
+background: #ffffff;
+border: 1.5px solid #eae2ff;
+box-shadow: 0 8px 20px rgba(108, 43, 217, 0.08);
+overflow: hidden;
+}
+.lib-word-row {
+display: flex;
+align-items: center;
+gap: 10px;
+padding: 9px 12px;
+border-top: 1px solid #f3eeff;
+}
+.lib-word-row:first-child { border-top: none; }
+.lib-svg-mini {
+width: 34px;
+height: 34px;
+min-width: 34px;
+border-radius: 10px;
+background: #f3eeff;
+padding: 4px;
+display: flex;
+align-items: center;
+justify-content: center;
+}
+.lib-svg-mini svg { width: 100%; height: 100%; display: block; }
+
+/* Animations */
+@keyframes giftFloat {
+0%, 100% { transform: translateY(0px) rotate(-2deg) scale(1); }
+50% { transform: translateY(-9px) rotate(3deg) scale(1.06); }
+}
+.animate-gift-float { animation: giftFloat 2.4s ease-in-out infinite; }
+@keyframes toastBounce {
+0% { transform: translate(-50%, -18px) scale(0.9); opacity: 0; }
+60% { transform: translate(-50%, 4px) scale(1.04); opacity: 1; }
+100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+@keyframes popIn {
+0% { transform: scale(0.92); opacity: 0; }
+100% { transform: scale(1); opacity: 1; }
+}
+.animate-pop { animation: popIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes shake {
+0%, 100% { transform: translateX(0); }
+20%, 60% { transform: translateX(-6px); }
+40%, 80% { transform: translateX(6px); }
+}
+.animate-shake { animation: shake 0.32s ease; }
+@keyframes spinFast { to { transform: rotate(360deg); } }
+.animate-spin-fast { animation: spinFast 0.7s linear infinite; }
+
+.custom-scroll::-webkit-scrollbar { width: 5px; }
+.custom-scroll::-webkit-scrollbar-track { background: transparent; }
+.custom-scroll::-webkit-scrollbar-thumb { background: #ddd6fe; border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div id="left-glow"></div>
+<div id="right-glow"></div>
+
+<div class="app-shell">
+
+<!-- TOP NAVIGATION BAR -->
+<header class="w-full px-3.5 pt-3 pb-2 shrink-0 z-20 flex flex-col gap-2">
+<div class="flex items-start justify-between gap-2">
+<div class="flex items-center gap-2">
+<button id="btnOpenSearch" type="button" title="AI Kart Üretici & Ayarlar" aria-label="AI Kart Üretici" class="novma-icon-btn">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/>
+</svg>
+</button>
+
+<button id="btnOpenLibrary" type="button" title="Kütüphane & Seviye" aria-label="Kütüphane" class="novma-icon-btn">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+</svg>
+<span id="libraryBadgeCount" class="hidden absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-[#6c2bd9] text-white text-[10px] font-black flex items-center justify-center shadow-md">0</span>
+</button>
+
+<button id="btnTimerToggle" type="button" title="Süreli Mod (3.0s)" aria-label="Süreli Mod" class="novma-icon-btn active-purple">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+</svg>
+</button>
+
+<button id="btnOpenGames" type="button" title="Oyunlar Menüsü" aria-label="Oyunlar" class="novma-icon-btn text-[20px] leading-none">
+🎮
+</button>
+</div>
+
+<div class="flex flex-col items-end gap-1 min-w-0">
+<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#eae2ff] shadow-sm max-w-[184px]">
+<span class="w-2.5 h-2.5 rounded-full bg-[#7c3aed] shrink-0"></span>
+<span id="deckNameLabel" class="text-[13px] font-extrabold text-[#1e1b4b] truncate">Household</span>
+<span id="deckCounterLabel" class="text-[13px] font-black text-[#6c2bd9] tabular-nums shrink-0">1/30</span>
+</div>
+<div id="livesContainer" class="flex items-center gap-0.5 text-[14px] leading-none pr-1" aria-label="Kalan Hak">
+<span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span>
+</div>
+</div>
+</div>
+
+<div class="w-full h-1.5 rounded-full bg-[#e5dcff] overflow-hidden">
+<div id="deckProgressBar" class="h-full rounded-full bg-gradient-to-r from-[#6c2bd9] to-[#a855f7] transition-all duration-300" style="width: 3%;"></div>
+</div>
+</header>
+
+<!-- MAIN STAGE -->
+<main class="flex-1 w-full flex flex-col overflow-hidden relative">
+
+<!-- MODE 1: FLASHCARDS -->
+<section id="viewFlashcards" class="flex-1 flex flex-col items-center justify-center px-3.5 pb-2 gap-3.5 overflow-hidden">
+<div id="flashcardStage" class="card-stage w-full max-w-[388px] flex-1 max-h-[60dvh] min-h-[370px]">
+<div id="cardSwipeWrap" class="card-swipe-wrap">
+<div id="cardFlipper" class="card-flipper">
+<!-- FRONT FACE -->
+<div id="fcFront" class="card-face card-face-front flex flex-col items-center justify-between p-5">
+<div class="w-full flex items-center justify-between gap-2 shrink-0">
+<span id="cardTypeBadgeFront" class="px-3.5 py-1 rounded-full bg-[#f3eeff] text-[#6c2bd9] text-xs font-black uppercase tracking-wider shrink-0">LIVING</span>
+<div class="flex items-center gap-2">
+<button type="button" class="shuffle-btn" title="Karıştır / AI Yenile" aria-label="Karıştır veya AI Yenile">🔀</button>
+<span class="text-xs font-bold text-[#64748b] whitespace-nowrap">Dokun & Çevir</span>
+</div>
+</div>
+<div class="flex flex-col items-center justify-center gap-4 my-auto text-center w-full flex-1 py-2">
+<div id="cardVisualFront" class="svg-halo-stage"></div>
+<h2 id="cardFrontText" class="fc-main-word px-1">Sofa</h2>
+</div>
+<button id="btnReplayFront" type="button" title="Telaffuzu Dinle" aria-label="Telaffuzu Dinle"
+class="speaker-btn w-[56px] h-[56px] rounded-2xl bg-[#f3eeff] hover:bg-[#ede9fe] border border-[#ddd6fe] text-[#6c2bd9] flex items-center justify-center active:scale-95 transition-all cursor-pointer shadow-sm shrink-0">
+<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+<path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+</svg>
+</button>
+</div>
+
+<!-- BACK FACE -->
+<div id="fcBack" class="card-face card-face-back flex flex-col items-center justify-between px-4 py-4">
+<div class="w-full flex items-center justify-between shrink-0">
+<span id="cardTypeBadgeBack" class="px-3 py-1 rounded-full bg-white/20 text-white text-[11px] font-black uppercase tracking-wider">LIVING</span>
+<span class="text-xs font-bold text-violet-200">Çeviri & İpucu</span>
+</div>
+
+<div class="flex flex-col items-center justify-center gap-2 my-auto text-center w-full py-1">
+<div id="cardVisualBack" class="svg-halo-sm"></div>
+<h2 id="cardBackText" class="fc-back-word">Kanepe / Koltuk</h2>
+
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 border border-white/30 max-w-full">
+<span class="text-xs shrink-0">🇬🇧</span>
+<span id="cardBackEnglishWord" class="text-[13px] font-extrabold text-white truncate">Sofa</span>
+</div>
+
+<div class="w-full rounded-[16px] px-3.5 py-2.5 text-left" style="background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.20);">
+<p class="text-[10px] font-extrabold uppercase tracking-wider text-violet-200 mb-0.5">İpucu</p>
+<p id="cardHintText" class="text-[13px] font-bold text-white leading-snug"></p>
+</div>
+
+<div id="cardExampleBox" role="button" tabindex="0" title="Örnek cümleyi dinle"
+class="w-full rounded-[16px] px-3.5 py-2.5 text-left active:scale-[0.98] transition-transform cursor-pointer"
+style="background: rgba(255,255,255,0.20); border: 1px solid rgba(255,255,255,0.30);">
+<div class="flex items-center justify-between mb-0.5">
+<p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-200">Örnek</p>
+<span class="text-[11px] font-bold text-violet-200">🔊 Dinle</span>
+</div>
+<p id="cardExampleText" class="text-[13px] font-bold text-white leading-snug"></p>
+</div>
+</div>
+
+<button id="btnReplayBack" type="button" title="Telaffuzu Dinle" aria-label="Telaffuzu Dinle"
+class="speaker-btn w-[48px] h-[48px] rounded-2xl bg-white/20 hover:bg-white/30 border border-white/25 text-white flex items-center justify-center active:scale-95 transition-all cursor-pointer shrink-0">
+<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+<path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+
+<div class="flex items-center justify-center gap-7 shrink-0">
+<button id="btnSwipeLeft" type="button" title="Öğrenmedim" aria-label="Öğrenmedim" class="btn-3d btn-3d-red text-white flex items-center justify-center">
+<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="3.4" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+</svg>
+</button>
+<button id="btnFlipAction" type="button" title="Çevir" aria-label="Çevir" class="btn-3d btn-3d-purple text-white flex items-center justify-center text-2xl font-black">
+↻
+</button>
+<button id="btnSwipeRight" type="button" title="Öğrendim" aria-label="Öğrendim" class="btn-3d btn-3d-green text-white flex items-center justify-center">
+<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="3.6" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+</svg>
+</button>
+</div>
+</section>
+
+<!-- MODE 2: 3'LÜ TAHMİN -->
+<section id="viewQuiz" class="hidden flex-1 flex flex-col items-center justify-center px-3.5 pb-2 gap-3.5 overflow-hidden">
+<div class="w-full max-w-[388px] flex items-center justify-between gap-2 shrink-0">
+<span class="px-3.5 py-1.5 rounded-full bg-white border border-[#eae2ff] text-[#6c2bd9] text-[13px] font-black shadow-sm">🎯 3'lü Tahmin</span>
+<div class="flex items-center gap-1.5">
+<span id="quizStreakBadge" class="px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[13px] font-black shadow-sm">🔥 0</span>
+<span id="quizScoreBadge" class="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[13px] font-black shadow-sm">✓ 0</span>
+<button type="button" class="shuffle-btn" title="Karıştır / AI Yenile" aria-label="Karıştır veya AI Yenile">🔀</button>
+</div>
+</div>
+<div class="w-full max-w-[388px] novma-card p-5 flex flex-col items-center justify-center text-center gap-3">
+<div class="w-full flex items-center justify-between">
+<span id="quizTypeBadge" class="px-3 py-1 rounded-full bg-[#f3eeff] text-[#6c2bd9] text-xs font-black uppercase tracking-wider">LIVING</span>
+<button id="btnQuizReplay" type="button" aria-label="Telaffuzu Dinle"
+class="speaker-btn w-11 h-11 rounded-2xl bg-[#f3eeff] hover:bg-[#ede9fe] border border-[#ddd6fe] text-[#6c2bd9] flex items-center justify-center active:scale-95 cursor-pointer">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+<path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07"/>
+</svg>
+</button>
+</div>
+<div id="quizVisual" class="svg-halo-stage" style="width: clamp(112px, 31vw, 146px); height: clamp(112px, 31vw, 146px);"></div>
+<h2 id="quizWordPrompt" class="fc-main-word word-md">Sofa</h2>
+</div>
+<div id="quizOptionsContainer" class="w-full max-w-[388px] flex flex-col gap-2.5 shrink-0"></div>
+</section>
+
+<!-- MODE 3: KELİME TAHMİN -->
+<section id="viewWordGuess" class="hidden flex-1 flex flex-col justify-between overflow-hidden">
+<div class="w-full px-3.5 pt-1 pb-2 flex items-center justify-between gap-2 shrink-0">
+<span class="px-3.5 py-1.5 rounded-full bg-white border border-[#eae2ff] text-[#6c2bd9] text-[13px] font-black shadow-sm">abc Kelime Tahmin</span>
+<div class="flex items-center gap-2">
+<span id="wgScoreBadge" class="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[13px] font-black shadow-sm">✓ 0</span>
+<button type="button" class="shuffle-btn" title="Karıştır / AI Yenile" aria-label="Karıştır veya AI Yenile">🔀</button>
+</div>
+</div>
+
+<div class="flex-1 px-3.5 pb-2 flex flex-col justify-center min-h-0">
+<div class="w-full novma-card flex flex-col gap-3" style="padding: 14px 16px 18px;">
+<div class="w-full flex items-center justify-between gap-2">
+<span id="wgTypeBadge" class="px-3 py-1 rounded-full bg-[#f3eeff] text-[#6c2bd9] text-[11px] font-black uppercase tracking-wider">LIVING</span>
+<button id="btnWgReplay" type="button" aria-label="Dinle"
+class="speaker-btn w-10 h-10 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] border border-[#ddd6fe] text-[#6c2bd9] flex items-center justify-center shrink-0 active:scale-95 cursor-pointer">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+<path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07"/>
+</svg>
+</button>
+</div>
+
+<div class="flex items-center gap-3.5 w-full">
+<div id="wgIconBox" class="wg-icon-box"></div>
+<div class="flex-1 min-w-0 text-left">
+<h2 id="wgTurkishClue" class="font-black text-[#1e1b4b] break-words" style="font-size: 21px; line-height: 1.2;">Kanepe / Koltuk</h2>
+<p id="wgHintText" class="font-bold mt-1" style="font-size: 13.5px; line-height: 1.38; color: #5b5575;"></p>
+</div>
+</div>
+
+<div id="wgBoxesContainer" class="w-full flex flex-wrap items-center justify-center gap-x-[10px] gap-y-[8px] pt-1"></div>
+</div>
+</div>
+
+<div class="w-full bg-[#ede9fe]/92 backdrop-blur-md border-t border-[#ddd6fe] px-2 pt-2.5 safe-bottom-pad shrink-0 flex flex-col gap-2">
+<div class="flex items-center justify-between gap-2 px-1">
+<button id="btnWgShuffleAction" type="button"
+class="px-3.5 py-2.5 rounded-full bg-white hover:bg-[#f3eeff] border border-[#ddd6fe] text-[#6c2bd9] font-extrabold text-[13px] shadow-sm flex items-center justify-center gap-1 active:scale-95 cursor-pointer shrink-0">
+<span>🔀</span><span>Değiştir</span>
+</button>
+<button id="btnWgHint" type="button"
+class="flex-1 max-w-[186px] py-2.5 px-4 rounded-full bg-gradient-to-r from-[#8b5cf6] via-[#7c3aed] to-[#6c2bd9] text-white font-black text-[15px] shadow-lg shadow-violet-600/35 border border-white/30 flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+<span>💡</span><span>Harf Aç</span>
+</button>
+<button id="btnWgComplete" type="button"
+class="px-3.5 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-[13px] shadow-md shadow-emerald-600/25 flex items-center justify-center gap-1 active:scale-95 cursor-pointer shrink-0">
+<span>✓</span><span>Pas</span>
+</button>
+</div>
+<div id="wgKeyboard" class="flex flex-col gap-[7px]"></div>
+</div>
+</section>
+
+<!-- MODE 4: 2x2 GÖRSEL EŞLEŞTİRME -->
+<section id="viewImageMatch" class="hidden flex-1 flex flex-col items-center justify-center px-3.5 pb-2 gap-3 overflow-hidden">
+<div class="w-full max-w-[396px] novma-card px-4 py-3.5 flex flex-col gap-2 shrink-0">
+<div class="w-full flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="px-3 py-1 rounded-full bg-[#f3eeff] text-[#6c2bd9] text-[11px] font-black uppercase tracking-wider shrink-0">GÖRSEL EŞLEŞTİR</span>
+<span id="imgAiStatusChip" class="hidden px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-extrabold truncate">✨ Hazırlanıyor...</span>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<span id="imgStreakBadge" class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[12px] font-black">🔥 0</span>
+<span id="imgScoreBadge" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[12px] font-black">✓ 0</span>
+<button type="button" class="shuffle-btn" title="Karıştır / AI Yenile" aria-label="Karıştır veya AI Yenile">🔀</button>
+</div>
+</div>
+<div class="flex items-center justify-between gap-3">
+<div class="min-w-0 flex-1">
+<h2 id="imgWordPrompt" class="text-[28px] sm:text-[31px] font-black text-[#1e1b4b] leading-tight truncate">Sofa</h2>
+<p id="imgHintText" class="text-[12px] font-bold text-[#64748b] truncate mt-0.5">Doğru görseli seç</p>
+</div>
+<button id="btnImgReplay" type="button" aria-label="Telaffuzu Dinle"
+class="speaker-btn w-12 h-12 rounded-2xl bg-[#f3eeff] hover:bg-[#ede9fe] border border-[#ddd6fe] text-[#6c2bd9] flex items-center justify-center active:scale-95 cursor-pointer shrink-0">
+<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+<path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+<path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07"/>
+</svg>
+</button>
+</div>
+</div>
+
+<div id="imgGrid" class="w-full max-w-[396px] grid grid-cols-2 gap-3 shrink-0"></div>
+</section>
+</main>
+
+<!-- BOTTOM 3.0s COUNTDOWN CAPSULE -->
+<footer id="countdownFooter" class="w-full px-4 pt-1 safe-bottom-pad shrink-0 z-20">
+<div class="countdown-capsule w-full px-4 flex items-center gap-3">
+<span id="countdownText" class="text-[15px] font-black text-[#6c2bd9] tabular-nums w-10">3.0s</span>
+<div class="flex-1 h-2.5 rounded-full bg-[#ede9fe] overflow-hidden">
+<div id="countdownBar" class="h-full rounded-full bg-gradient-to-r from-[#6c2bd9] via-[#7c3aed] to-[#a855f7]" style="width: 100%; transition: none;"></div>
+</div>
+</div>
+</footer>
+</div>
+
+<!-- TOAST BANNER -->
+<div id="toastBanner"><span id="toastMsg">Bildirim</span></div>
+
+<!-- FLOATING SHUFFLE / AI POPOVER -->
+<div id="shufflePopover" class="shuffle-popover">
+<button id="btnPopShuffleDeck" type="button"
+class="w-full px-3.5 py-3 rounded-2xl bg-[#f8f6ff] hover:bg-[#ede9fe] border border-[#eae2ff] text-left flex items-center gap-2.5 active:scale-95 transition-all cursor-pointer">
+<span class="text-xl shrink-0">🔀</span>
+<div>
+<p class="text-[14px] font-black text-[#1e1b4b] leading-tight">Desteyi Karıştır</p>
+<p class="text-[11px] font-bold text-[#64748b]">Sırayı yenile & devam et</p>
+</div>
+</button>
+<button id="btnPopAiRefresh" type="button"
+class="w-full px-3.5 py-3 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#5b4be0] text-white text-left flex items-center gap-2.5 shadow-md active:scale-95 transition-all cursor-pointer">
+<span class="text-xl shrink-0">✨</span>
+<div>
+<p class="text-[14px] font-black leading-tight">AI ile Yeni Kelimeler</p>
+<p class="text-[11px] font-bold text-violet-200">30 taze kelime & SVG üret</p>
+</div>
+</button>
+</div>
+
+<!-- MODAL 1: SEARCH / AI GENERATOR / API & REWARD SETTINGS -->
+<div id="settingsModal" class="modal-overlay">
+<div class="w-full max-w-[430px] rounded-3xl bg-white border border-[#eae2ff] shadow-2xl p-5 flex flex-col gap-3.5 max-h-[88dvh] overflow-y-auto custom-scroll animate-pop">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="text-2xl">✨</span>
+<h3 class="text-xl font-black text-[#1e1b4b]">AI Kart Üretici</h3>
+</div>
+<button id="btnCloseSettings" type="button" class="w-9 h-9 rounded-full bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] font-black flex items-center justify-center cursor-pointer">✕</button>
+</div>
+
+<input id="modalDeckFilter" type="text" placeholder="Aktif destede kelime ara..."
+class="w-full px-4 py-2.5 rounded-2xl bg-[#f8f6ff] border border-[#eae2ff] focus:border-[#7c3aed] outline-none text-[14px] font-bold text-[#1e1b4b]" />
+<div id="modalFilterResults" class="hidden max-h-[130px] overflow-y-auto custom-scroll flex flex-col gap-1.5"></div>
+
+<form id="aiSearchForm" class="flex flex-col gap-3">
+<div class="flex gap-2">
+<input id="aiTopicInput" type="text" placeholder="Konu yaz... (ör: Travel, Kitchen)"
+class="flex-1 min-w-0 px-4 py-3 rounded-2xl bg-[#f8f6ff] border-2 border-[#eae2ff] focus:border-[#7c3aed] focus:bg-white outline-none text-[14px] font-bold text-[#1e1b4b]" />
+<select id="aiDifficultySelect" class="px-2.5 py-2 rounded-2xl bg-[#f3eeff] border-2 border-[#eae2ff] text-xs font-black text-[#6c2bd9] outline-none cursor-pointer shrink-0">
+<option value="A2-B1">A2–B1</option>
+<option value="B1-B2" selected>B1–B2</option>
+<option value="B2-C1">B2–C1</option>
+</select>
+</div>
+
+<!-- 16 Preset Topic Chips -->
+<div class="flex flex-wrap gap-1.5">
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Household">🏠 Household</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Kitchen">🍳 Kitchen</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Travel">✈️ Travel</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Work">💼 Work</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Food">🍕 Food</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Technology">💻 Technology</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Health">🏥 Health</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Sports">🏋️ Sports</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Clothing">👕 Clothing</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Nature">🌿 Nature</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Emotions">🧠 Emotions</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="City">🏙️ City</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Education">🎓 Education</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Finance">💰 Finance</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Shopping">🛍️ Shopping</button>
+<button type="button" class="quick-topic-chip px-2.5 py-1.5 rounded-xl bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-xs font-extrabold border border-[#e5dcff] cursor-pointer" data-topic="Entertainment">🎬 Entertainment</button>
+</div>
+
+<div id="aiLoadingBox" class="hidden rounded-2xl bg-[#f3eeff] border border-[#ddd6fe] p-3 flex items-center gap-3">
+<div class="w-6 h-6 rounded-full border-2 border-[#ddd6fe] border-t-[#7c3aed] animate-spin-fast shrink-0"></div>
+<div>
+<p class="text-sm font-black text-[#4c1d95]">30 yeni kart üretiliyor...</p>
+<p class="text-xs font-semibold text-[#6c2bd9]">Örnek cümle, SVG ve görsel ipucuyla hazırlanıyor</p>
+</div>
+</div>
+
+<button id="btnGenerateAI" type="submit"
+class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#5b4be0] hover:brightness-110 text-white font-black text-[15px] shadow-lg shadow-violet-600/25 active:scale-95 transition-all cursor-pointer">
+✨ 30 Kart Üret
+</button>
+</form>
+
+<!-- Collapsible Gemini API Settings -->
+<div class="border-t border-[#ede9fe] pt-3">
+<button id="btnToggleApiSection" type="button" class="w-full flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-[#64748b] hover:text-[#6c2bd9] cursor-pointer">
+<span class="flex items-center gap-2">
+<span id="apiStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
+<span>🔑 Gemini API Ayarları</span>
+</span>
+<span id="apiSectionArrow">▾</span>
+</button>
+<div id="apiSectionBody" class="hidden mt-2.5 flex flex-col gap-2.5">
+<div class="flex items-center gap-2">
+<input id="inputGeminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AQ... veya AIza... anahtarı"
+class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-[#f8f6ff] border border-[#ddd6fe] focus:border-[#7c3aed] focus:bg-white outline-none text-sm font-bold text-[#1e1b4b]" />
+<button id="btnSaveApiKey" type="button" class="px-3.5 py-2.5 rounded-xl bg-[#6c2bd9] hover:bg-[#5b21b6] text-white font-extrabold text-sm active:scale-95 cursor-pointer shrink-0">Kaydet</button>
+<button id="btnDeleteApiKey" type="button" class="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-extrabold text-sm active:scale-95 cursor-pointer shrink-0">Sil</button>
+</div>
+
+<div class="flex items-center justify-between rounded-xl bg-[#f8f6ff] border border-[#eae2ff] px-3 py-2">
+<span class="text-xs font-extrabold text-[#1e1b4b]">Görsel Eşleştirme AI Görselleri</span>
+<button id="btnToggleAiImages" type="button"
+class="px-3 py-1 rounded-full text-[11px] font-black border transition-all active:scale-95 cursor-pointer bg-[#6c2bd9] border-[#5b21b6] text-white">
+Açık
+</button>
+</div>
+
+<div class="flex items-center justify-between gap-2 text-[11px] font-bold text-[#64748b]">
+<span id="apiReadyLabel">Durum: Anahtar Girilmedi</span>
+<div class="flex items-center gap-2">
+<span id="aiImageCacheCount">Önbellek: 0 görsel</span>
+<button id="btnClearAiImageCache" type="button" class="px-2 py-1 rounded-lg bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] font-extrabold cursor-pointer">
+Önbelleği Temizle
+</button>
+</div>
+</div>
+</div>
+</div>
+
+<!-- Password-Protected Reward System (Default: OFF, PIN: 0808) -->
+<div class="border-t border-[#ede9fe] pt-3">
+<div class="w-full flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
+<span class="text-base">🎁</span>
+<span class="text-xs font-extrabold uppercase tracking-wider text-[#64748b] truncate">Ödül Sistemi</span>
+<span id="rewardCountBadge" class="hidden px-2 py-0.5 rounded-full bg-[#f3eeff] text-[#6c2bd9] text-[10px] font-black shrink-0">0 video</span>
+</div>
+<button id="btnToggleReward" type="button"
+class="px-3 py-1.5 rounded-full text-xs font-black border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 bg-slate-100 border-slate-200 text-slate-500 shrink-0">
+<span>🎁</span>
+<span id="rewardToggleLabel">Kapalı</span>
+</button>
+</div>
+
+<div id="rewardEditorBody" class="hidden mt-2.5 flex flex-col gap-2">
+<label for="textareaRewardLinks" class="text-[11px] font-extrabold text-[#4c1d95]">
+Ödül Video Linkleri (.mp4, YouTube Shorts, Instagram Reel veya &lt;blockquote&gt;):
+</label>
+<textarea id="textareaRewardLinks" rows="4" spellcheck="false"
+placeholder="rewards/odul1.mp4&#10;https://www.instagram.com/reel/DgxeMPXOj8G/&#10;https://youtube.com/shorts/XXXX"
+class="w-full px-3 py-2.5 rounded-xl bg-[#f8f6ff] border border-[#ddd6fe] focus:border-[#7c3aed] focus:bg-white outline-none text-xs font-bold text-[#1e1b4b] leading-relaxed custom-scroll"></textarea>
+
+<div id="rewardShareWarning" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-800 leading-snug">
+⚠️ <b>/share/</b> yönlendirme linki algılandı! Önce tarayıcıda açıp adres çubuğundaki gerçek <b>/reel/KOD/</b> bağlantısını kopyala.
+</div>
+
+<div class="flex items-center justify-between gap-2">
+<span id="rewardSavedInfo" class="text-[11px] font-bold text-[#64748b]">0 geçerli video algılandı</span>
+<button id="btnSaveRewardLinks" type="button"
+class="px-4 py-2 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#5b4be0] text-white font-extrabold text-xs shadow-sm active:scale-95 cursor-pointer">
+💾 Kaydet
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- MODAL 2: PASSWORD MODAL -->
+<div id="passwordModal" class="modal-overlay" style="z-index: 70;">
+<div id="passwordCard" class="w-full max-w-[340px] rounded-3xl bg-white border border-[#eae2ff] shadow-2xl p-6 text-center flex flex-col gap-4 animate-pop">
+<div class="flex flex-col items-center gap-1">
+<span class="text-4xl">🔐</span>
+<h3 class="text-xl font-black text-[#1e1b4b]">Ödül Şifresi</h3>
+<p class="text-xs font-bold text-[#64748b]">Ödül sistemini açmak için şifreyi gir</p>
+</div>
+<input id="inputRewardPin" type="password" inputmode="numeric" maxlength="10" placeholder="••••"
+class="w-full px-4 py-3 rounded-2xl bg-[#f8f6ff] border-2 border-[#ddd6fe] focus:border-[#7c3aed] outline-none text-center text-2xl font-black tracking-[0.4em] text-[#4c1d95]" />
+<p id="rewardPinError" class="hidden text-xs font-extrabold text-rose-600 -mt-2">Hatalı şifre! Tekrar dene.</p>
+<div class="flex gap-2.5">
+<button id="btnCancelPassword" type="button" class="flex-1 py-3 rounded-2xl bg-[#f3eeff] text-[#6c2bd9] font-black text-sm active:scale-95 cursor-pointer">Vazgeç</button>
+<button id="btnSubmitPassword" type="button" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#5b4be0] text-white font-black text-sm shadow-md active:scale-95 cursor-pointer">Aç</button>
+</div>
+</div>
+</div>
+
+<!-- MODAL 3: PERSISTENT TOPIC-GROUPED LIBRARY & RANK -->
+<div id="libraryModal" class="modal-overlay">
+<div class="w-full max-w-[440px] h-[88dvh] rounded-3xl bg-[#f8f6ff] border border-[#eae2ff] shadow-2xl flex flex-col overflow-hidden animate-pop">
+<div class="px-4 py-3 bg-gradient-to-r from-[#7c3aed] via-[#6c2bd9] to-[#5b4be0] text-white shrink-0 flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
+<span class="text-xl shrink-0">📖</span>
+<h3 class="text-[17px] font-black tracking-tight truncate">Kütüphane & Seviye</h3>
+</div>
+<button id="btnCloseLibrary" type="button" aria-label="Kütüphaneyi Kapat" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white font-black flex items-center justify-center cursor-pointer shrink-0">✕</button>
+</div>
+
+<div class="px-3.5 pt-3 pb-2 bg-white border-b border-[#ede9fe] shrink-0 flex flex-col gap-2">
+<div class="rounded-2xl bg-[#f8f6ff] border border-[#eae2ff] px-3.5 py-2.5 flex items-center gap-3">
+<div id="libRankEmoji" class="w-11 h-11 rounded-2xl bg-white border border-[#e5dcff] shadow-sm flex items-center justify-center text-2xl shrink-0">🌱</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<span id="libRankTitle" class="text-[13px] font-black text-[#4c1d95] truncate">Başlangıç</span>
+<span id="libNextRankHint" class="text-[11px] font-black text-[#6c2bd9] tabular-nums shrink-0">0/15</span>
+</div>
+<div class="w-full h-2 rounded-full bg-[#e5dcff] overflow-hidden mt-1.5">
+<div id="libRankBar" class="h-full rounded-full bg-gradient-to-r from-[#7c3aed] to-[#a855f7] transition-all duration-300" style="width: 4%;"></div>
+</div>
+<div class="flex items-center justify-between text-[11px] font-bold text-[#64748b] mt-1">
+<span id="libTotalWordsBig">0 kelime kayıtlı</span>
+<span id="libTopicCountLabel">0 konu</span>
+</div>
+</div>
+</div>
+
+<div class="flex items-center justify-between gap-2 px-0.5 pt-0.5">
+<span class="text-xs font-black uppercase tracking-wider text-[#4c1d95]">Bildiğim Kelimeler</span>
+<button id="btnLibToggleAll" type="button" class="hidden px-2.5 py-1 rounded-full bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] text-[11px] font-extrabold border border-[#e5dcff] active:scale-95 cursor-pointer">
+Tümünü Aç
+</button>
+</div>
+
+<div id="libraryTopicChips" class="flex flex-wrap gap-1.5 pb-1"></div>
+</div>
+
+<div id="libraryTopicPanels" class="flex-1 overflow-y-auto custom-scroll p-3.5 flex flex-col gap-3"></div>
+
+<div class="px-4 py-2.5 bg-white border-t border-[#ede9fe] shrink-0 flex flex-col items-center gap-1 text-center">
+<p class="text-[10.5px] font-bold text-[#64748b] leading-snug">Bildiğin kelimeler cihazında konu konu saklanır; oyun değiştirsen veya çıkıp girsen de silinmez.</p>
+<button id="btnLibClearAll" type="button" class="hidden text-[11px] font-extrabold text-rose-500 hover:text-rose-600 cursor-pointer px-2 py-0.5 rounded-lg">
+Tüm Kayıtları Temizle
+</button>
+</div>
+</div>
+</div>
+
+<!-- MODAL 4: GAME MENU -->
+<div id="gameMenuModal" class="modal-overlay">
+<div class="w-full max-w-[400px] rounded-3xl bg-white border border-[#eae2ff] shadow-2xl p-5 flex flex-col gap-3 animate-pop">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="text-2xl">🎮</span>
+<h3 class="text-xl font-black text-[#1e1b4b]">Oyunlar Menüsü</h3>
+</div>
+<button id="btnCloseGameMenu" type="button" class="w-9 h-9 rounded-full bg-[#f3eeff] text-[#6c2bd9] font-black flex items-center justify-center cursor-pointer">✕</button>
+</div>
+<div class="grid grid-cols-1 gap-2.5">
+<button type="button" class="game-mode-btn w-full p-3.5 rounded-2xl bg-[#f8f6ff] hover:bg-[#ede9fe] border border-[#e5dcff] flex items-center gap-3.5 text-left active:scale-95 transition-all cursor-pointer" data-mode="flashcards">
+<span class="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl shrink-0">🃏</span>
+<div>
+<p class="text-[16px] font-black text-[#1e1b4b]">Flashcards</p>
+<p class="text-xs font-bold text-[#64748b]">Kaydır, çevir, örnek cümleyi dinle</p>
+</div>
+</button>
+<button type="button" class="game-mode-btn w-full p-3.5 rounded-2xl bg-[#f8f6ff] hover:bg-[#ede9fe] border border-[#e5dcff] flex items-center gap-3.5 text-left active:scale-95 transition-all cursor-pointer" data-mode="quiz">
+<span class="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl shrink-0">🎯</span>
+<div>
+<p class="text-[16px] font-black text-[#1e1b4b]">3'lü Tahmin</p>
+<p class="text-xs font-bold text-[#64748b]">Doğru Türkçe anlamı hızlıca seç</p>
+</div>
+</button>
+<button type="button" class="game-mode-btn w-full p-3.5 rounded-2xl bg-[#f8f6ff] hover:bg-[#ede9fe] border border-[#e5dcff] flex items-center gap-3.5 text-left active:scale-95 transition-all cursor-pointer" data-mode="wordguess">
+<span class="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl shrink-0">abc</span>
+<div>
+<p class="text-[16px] font-black text-[#1e1b4b]">Kelime Tahmin</p>
+<p class="text-xs font-bold text-[#64748b]">Harfleri diz, 💡 Harf Aç ile ipucu al</p>
+</div>
+</button>
+<button type="button" class="game-mode-btn w-full p-3.5 rounded-2xl bg-[#f8f6ff] hover:bg-[#ede9fe] border border-[#e5dcff] flex items-center gap-3.5 text-left active:scale-95 transition-all cursor-pointer" data-mode="imagematch">
+<span class="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl shrink-0">🖼️</span>
+<div>
+<p class="text-[16px] font-black text-[#1e1b4b]">Görsel Eşleştirme</p>
+<p class="text-xs font-bold text-[#64748b]">2x2 görsellerden doğru olanı bul</p>
+</div>
+</button>
+</div>
+</div>
+</div>
+
+<!-- MODAL 5: STANDALONE 3D REWARD POPUP -->
+<div id="rewardPopupOverlay" class="modal-overlay reward-overlay">
+<div class="w-full max-w-[360px] rounded-[28px] bg-white border-2 border-[#eae2ff] p-6 text-center flex flex-col items-center gap-4 animate-pop"
+style="box-shadow: 0 24px 60px rgba(108, 43, 217, 0.42), 0 0 0 1px rgba(255,255,255,0.6);">
+<div class="w-24 h-24 rounded-3xl bg-gradient-to-br from-[#f3eeff] via-[#ede9fe] to-[#fef3c7] border-2 border-[#ddd6fe] shadow-inner flex items-center justify-center">
+<span class="text-6xl animate-gift-float select-none">🎁</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<h3 class="text-[23px] font-black text-[#1e1b4b] leading-tight">Harika! Ödül Videon Hazır!</h3>
+<p class="text-[14px] font-bold text-[#6c2bd9]">30 denemeyi tamamladın, ödülünü hemen izle.</p>
+</div>
+<div class="w-full flex flex-col gap-2.5 pt-1">
+<button id="btnRewardPopupWatch" type="button"
+class="w-full py-4 rounded-2xl text-white font-black text-[17px] active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+style="background: linear-gradient(135deg, #7c3aed 0%, #9333ea 50%, #f59e0b 100%); box-shadow: 0 8px 22px rgba(124, 58, 237, 0.42), inset 0 1px 2px rgba(255,255,255,0.4);">
+<span>🎁</span><span>Ödülü Aç</span>
+</button>
+<button id="btnRewardPopupSummary" type="button"
+class="w-full py-3.5 rounded-2xl bg-[#f3eeff] hover:bg-[#ede9fe] border border-[#e5dcff] text-[#6c2bd9] font-black text-[15px] active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2">
+<span>📊</span><span>Özeti Gör</span>
+</button>
+</div>
+</div>
+</div>
+
+<!-- MODAL 6: 30-ATTEMPT ROUND SUMMARY -->
+<div id="summaryModal" class="modal-overlay">
+<div class="relative w-full max-w-[420px] max-h-[88dvh] rounded-[28px] bg-white border border-[#eae2ff] shadow-2xl p-5 flex flex-col gap-3.5 animate-pop">
+<div class="w-full flex justify-end shrink-0 -mb-2">
+<button id="btnCloseSummary" type="button" aria-label="Özeti Kapat"
+class="w-9 h-9 rounded-full bg-[#f3eeff] hover:bg-[#ede9fe] text-[#6c2bd9] font-black text-sm flex items-center justify-center active:scale-95 cursor-pointer">
+✕
+</button>
+</div>
+<div class="text-center flex flex-col items-center gap-1 shrink-0">
+<span class="text-5xl leading-none">🏆</span>
+<h3 class="text-2xl font-black text-[#1e1b4b]">Bölüm Sonu Özeti!</h3>
+<p id="summarySubtitle" class="text-sm font-bold text-[#6c2bd9]">Tebrikler, 30/30 deneme tamamlandı</p>
+</div>
+<div class="grid grid-cols-3 gap-2 shrink-0">
+<div class="rounded-2xl bg-[#f8f6ff] border border-[#eae2ff] p-2.5 text-center">
+<p class="text-[10px] font-extrabold uppercase tracking-wider text-[#64748b]">Toplam Puan</p>
+<p id="summaryTotalScore" class="text-xl font-black text-[#6c2bd9] mt-0.5 tabular-nums">0</p>
+</div>
+<div class="rounded-2xl bg-[#f8f6ff] border border-[#eae2ff] p-2.5 text-center">
+<p class="text-[10px] font-extrabold uppercase tracking-wider text-[#64748b]">Doğru / Yanlış</p>
+<p id="summaryCorrectWrong" class="text-sm font-black mt-1 tabular-nums"><span class="text-emerald-600">0</span> / <span class="text-rose-500">0</span></p>
+</div>
+<div class="rounded-2xl bg-[#f8f6ff] border border-[#eae2ff] p-2.5 text-center">
+<p class="text-[10px] font-extrabold uppercase tracking-wider text-[#64748b]">Ort. Hız</p>
+<p id="summaryAvgSpeed" class="text-sm font-black text-[#1e1b4b] mt-1 tabular-nums">0.0 sn</p>
+</div>
+</div>
+<button id="btnSummaryWatchReward" type="button"
+class="hidden w-full py-3 rounded-2xl text-white font-black text-sm shadow-md active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0"
+style="background: linear-gradient(135deg, #7c3aed 0%, #9333ea 55%, #f59e0b 100%);">
+<span>🎁</span><span>Ödülü İzle</span>
+</button>
+<div id="summaryList" class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-2 py-0.5 min-h-[120px] max-h-[34dvh]"></div>
+<div class="flex gap-2.5 pt-1 shrink-0">
+<button id="btnSummaryRestart" type="button"
+class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#5b4be0] text-white font-black text-sm shadow-lg shadow-violet-600/25 active:scale-95 cursor-pointer">
+🔄 Tekrar Oyna
+</button>
+<button id="btnSummaryGames" type="button"
+class="flex-1 py-3.5 rounded-2xl bg-[#f3eeff] border border-[#e5dcff] text-[#6c2bd9] font-black text-sm active:scale-95 cursor-pointer">
+🎮 Oyunlar Menüsü
+</button>
+</div>
+</div>
+</div>
+
+<!-- MODAL 7: GAME OVER -->
+<div id="gameOverModal" class="modal-overlay">
+<div class="w-full max-w-[360px] rounded-3xl bg-white border border-rose-200 shadow-2xl p-6 text-center flex flex-col items-center gap-4 animate-pop">
+<span class="text-6xl">💔</span>
+<div>
+<h3 class="text-2xl font-black text-[#1e1b4b]">Oyun Bitti!</h3>
+<p id="gameOverSub" class="text-[15px] font-semibold text-[#64748b] mt-1">5 kez üst üste hata yaptın. Baştan başlayıp serini yeniden kur!</p>
+</div>
+<div class="w-full flex gap-2.5">
+<button id="btnRestartAfterFail" type="button"
+class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#5b4be0] text-white font-black text-[15px] shadow-lg shadow-violet-600/25 active:scale-95 cursor-pointer">
+🔄 Tekrar Dene
+</button>
+<button id="btnGamesAfterFail" type="button"
+class="flex-1 py-3.5 rounded-2xl bg-[#f3eeff] border border-[#e5dcff] text-[#6c2bd9] font-black text-[15px] active:scale-95 cursor-pointer">
+🎮 Oyunlar
+</button>
+</div>
+</div>
+</div>
+
+<!-- MODAL 8: HYBRID FULLSCREEN REWARD PLAYER -->
+<div id="rewardPlayerOverlay" class="reward-overlay">
+<div class="w-full flex items-center justify-between px-4 py-3 bg-black/85 border-b border-white/10 shrink-0"
+style="padding-top: max(12px, env(safe-area-inset-top, 12px));">
+<span class="text-white font-black text-[16px] flex items-center gap-2">
+<span>🎁</span><span>Ödül Videosu</span>
+</span>
+<button id="btnCloseRewardPlayer" type="button" aria-label="Ödül Penceresini Kapat"
+class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white font-black text-sm active:scale-95 cursor-pointer flex items-center gap-1.5">
+<span>✕</span><span>Kapat</span>
+</button>
+</div>
+<div class="flex-1 w-full flex items-center justify-center overflow-hidden bg-black p-2">
+<video id="rewardVideo" class="hidden w-full h-full object-contain bg-black" controls playsinline preload="auto"></video>
+<iframe id="rewardIframe" class="hidden w-full max-w-[460px] h-full rounded-2xl bg-black border-0"
+referrerpolicy="strict-origin-when-cross-origin"
+allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+allowfullscreen scrolling="no" frameborder="0"></iframe>
+</div>
+<div id="rewardBottomBar" class="hidden w-full flex items-center justify-center px-4 py-3 bg-black/85 border-t border-white/10 shrink-0"
+style="padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));">
+<a id="rewardExternalLink" href="#" target="_blank" rel="noopener noreferrer"
+class="px-5 py-2.5 rounded-full bg-gradient-to-r from-pink-500 to-violet-600 text-white font-black text-sm shadow-lg active:scale-95 transition-all flex items-center gap-2">
+<span>↗</span><span id="rewardExternalLabel">Instagram'da Aç</span>
+</a>
+</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+'use strict';
+
+// =====================================================================
+// 1. DYNAMIC SAFARI PWA ICON (PURPLE SPEECH BUBBLE + GAMEPAD) & MANIFEST
+// =====================================================================
+function drawNovmaGamepadIcon(size) {
+var canvas = document.createElement('canvas');
+canvas.width = size;
+canvas.height = size;
+var ctx = canvas.getContext('2d');
+if (!ctx) return '';
+
+var s = size / 180;
+// Full-bleed indigo-purple gradient background
+var grad = ctx.createLinearGradient(0, 0, size, size);
+grad.addColorStop(0, '#665cf5');
+grad.addColorStop(1, '#493fd8');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, size, size);
+
+// White rounded speech bubble with bottom-left tail
+ctx.fillStyle = '#ffffff';
+ctx.beginPath();
+ctx.ellipse(90 * s, 84 * s, 58 * s, 50 * s, 0, 0, Math.PI * 2);
+ctx.fill();
+
+ctx.beginPath();
+ctx.moveTo(52 * s, 112 * s);
+ctx.lineTo(36 * s, 138 * s);
+ctx.lineTo(74 * s, 126 * s);
+ctx.closePath();
+ctx.fill();
+
+// Bold rounded gamepad controller in #4e43e0
+ctx.fillStyle = '#4e43e0';
+var gx = 52 * s;
+var gy = 64 * s;
+var gw = 76 * s;
+var gh = 42 * s;
+var gr = 20 * s;
+ctx.beginPath();
+ctx.moveTo(gx + gr, gy);
+ctx.lineTo(gx + gw - gr, gy);
+ctx.quadraticCurveTo(gx + gw, gy, gx + gw, gy + gr);
+ctx.lineTo(gx + gw, gy + gh - gr);
+ctx.quadraticCurveTo(gx + gw, gy + gh, gx + gw - gr, gy + gh);
+ctx.lineTo(gx + gr, gy + gh);
+ctx.quadraticCurveTo(gx, gy + gh, gx, gy + gh - gr);
+ctx.lineTo(gx, gy + gr);
+ctx.quadraticCurveTo(gx, gy, gx + gr, gy);
+ctx.closePath();
+ctx.fill();
+
+// White plus-shaped D-pad on the left
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(66 * s, 82 * s, 16 * s, 6 * s);
+ctx.fillRect(71 * s, 77 * s, 6 * s, 16 * s);
+
+// White circular action buttons on the right
+var dot = function(cx, cy) {
+ctx.beginPath();
+ctx.arc(cx * s, cy * s, 3.6 * s, 0, Math.PI * 2);
+ctx.fill();
+};
+dot(108, 79);
+dot(115, 86);
+dot(101, 86);
+dot(108, 93);
+
+return canvas.toDataURL('image/png');
+}
+
+try {
+var png180 = drawNovmaGamepadIcon(180);
+var png192 = drawNovmaGamepadIcon(192);
+var png512 = drawNovmaGamepadIcon(512);
+if (png180) {
+var appleIcon = document.createElement('link');
+appleIcon.rel = 'apple-touch-icon';
+appleIcon.sizes = '180x180';
+appleIcon.href = png180;
+document.head.appendChild(appleIcon);
+
+var pngFav = document.createElement('link');
+pngFav.rel = 'icon';
+pngFav.type = 'image/png';
+pngFav.href = png180;
+document.head.appendChild(pngFav);
+}
+var manifestObj = {
+name: 'NOVMA Flashcards & Games',
+short_name: 'NOVMA Games',
+start_url: '.',
+display: 'standalone',
+orientation: 'portrait',
+background_color: '#f6f2ff',
+theme_color: '#4e44de',
+icons: [
+{ src: png192, sizes: '192x192', type: 'image/png' },
+{ src: png512, sizes: '512x512', type: 'image/png' }
+]
+};
+var mLink = document.createElement('link');
+mLink.rel = 'manifest';
+mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' }));
+document.head.appendChild(mLink);
+} catch (e) {}
+
+// =====================================================================
+// 2. SAFE HELPERS & CONSTANTS (ZERO HARDCODED KEYS)
+// =====================================================================
+function el(id) { return document.getElementById(id); }
+function on(id, evt, fn) {
+var node = el(id);
+if (node) node.addEventListener(evt, fn);
+}
+function openModal(id) {
+var node = el(id);
+if (node) node.classList.add('is-open');
+}
+function closeModal(id) {
+var node = el(id);
+if (node) node.classList.remove('is-open');
+}
+function shuffle(arr) {
+var a = arr.slice();
+for (var i = a.length - 1; i > 0; i--) {
+var j = Math.floor(Math.random() * (i + 1));
+var tmp = a[i];
+a[i] = a[j];
+a[j] = tmp;
+}
+return a;
+}
+function escapeHtml(str) {
+return String(str || '').replace(/[&<>"']/g, function(ch) {
+var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+return map[ch] || ch;
+});
+}
+function safeGetLS(k) {
+try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; }
+}
+function safeSetLS(k, v) {
+try { window.localStorage.setItem(k, String(v)); } catch (e) {}
+}
+function safeRemoveLS(k) {
+try { window.localStorage.removeItem(k); } catch (e) {}
+}
+
+var LS_API_KEY = 'novma_gemini_api_key';
+var LS_AI_IMAGES = 'novma_ai_images_enabled';
+var LS_KNOWN_LIBRARY = 'novma_known_words_library_v1';
+var LS_REWARD_ENABLED = 'novma_reward_enabled';
+var LS_REWARD_LINKS = 'novma_reward_links';
+var LS_REWARD_PIN = 'novma_reward_pin';
+var DEFAULT_PIN = '0808';
+var COUNTDOWN_SEC = 3.0;
+var MAX_LIVES = 5;
+var ROUND_LIMIT = 30;
+
+if (!safeGetLS(LS_REWARD_PIN)) safeSetLS(LS_REWARD_PIN, DEFAULT_PIN);
+if (!safeGetLS(LS_AI_IMAGES)) safeSetLS(LS_AI_IMAGES, 'true');
+
+// =====================================================================
+// 3. STRICT SVG SANITIZER & MULTILAYER SVG LIBRARY
+// =====================================================================
+var SVG_HEAD = '<svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:100%;" xmlns="http://www.w3.org/2000/svg" fill="none">';
+function svgWrap(inner) { return SVG_HEAD + inner + '</svg>'; }
+
+var SAFE_SVG_TAGS = {
+svg: 1, g: 1, rect: 1, circle: 1, ellipse: 1, path: 1, line: 1,
+polygon: 1, polyline: 1, defs: 1, lineargradient: 1, radialgradient: 1, stop: 1
+};
+var SAFE_SVG_ATTRS = {
+viewbox: 1, fill: 1, stroke: 1, 'stroke-width': 1, 'stroke-linecap': 1,
+'stroke-linejoin': 1, d: 1, x: 1, x1: 1, x2: 1, y: 1, y1: 1, y2: 1,
+cx: 1, cy: 1, r: 1, rx: 1, ry: 1, width: 1, height: 1, points: 1,
+transform: 1, opacity: 1, 'stop-color': 1, 'stop-opacity': 1, offset: 1,
+id: 1, gradientunits: 1, preserveaspectratio: 1, xmlns: 1
+};
+
+function sanitizeSvgMarkup(raw) {
+try {
+if (!raw || typeof raw !== 'string') return '';
+var trimmed = raw.trim();
+if (trimmed.indexOf('<svg') === -1) return '';
+var parser = new DOMParser();
+var doc = parser.parseFromString(trimmed, 'image/svg+xml');
+if (doc.querySelector('parsererror')) return '';
+var root = doc.documentElement;
+if (!root || root.tagName.toLowerCase() !== 'svg') return '';
+
+var cleanNode = function(node) {
+var children = Array.prototype.slice.call(node.childNodes);
+for (var i = 0; i < children.length; i++) {
+var child = children[i];
+if (child.nodeType !== 1) {
+if (child.nodeType === 8) node.removeChild(child);
+continue;
+}
+var tag = child.tagName.toLowerCase();
+if (!SAFE_SVG_TAGS[tag]) {
+node.removeChild(child);
+continue;
+}
+var attrs = Array.prototype.slice.call(child.attributes);
+for (var j = 0; j < attrs.length; j++) {
+var aName = attrs[j].name.toLowerCase();
+var aVal = String(attrs[j].value || '');
+if (aName.indexOf('on') === 0 || !SAFE_SVG_ATTRS[aName] || /javascript:|https?:|data:/i.test(aVal)) {
+child.removeAttribute(attrs[j].name);
+}
+}
+cleanNode(child);
+}
+};
+var rAttrs = Array.prototype.slice.call(root.attributes);
+for (var k = 0; k < rAttrs.length; k++) {
+var rn = rAttrs[k].name.toLowerCase();
+if (rn.indexOf('on') === 0 || !SAFE_SVG_ATTRS[rn]) root.removeAttribute(rAttrs[k].name);
+}
+cleanNode(root);
+root.setAttribute('viewBox', '0 0 100 100');
+root.setAttribute('width', '100%');
+root.setAttribute('height', '100%');
+root.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+root.setAttribute('style', 'display:block;width:100%;height:100%;');
+root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+if (!root.children || root.children.length === 0) return '';
+return new XMLSerializer().serializeToString(root);
+} catch (e) {
+return '';
+}
+}
+
+var CATEGORY_SVGS = {
+food: svgWrap('<circle cx="50" cy="54" r="30" fill="#fde68a"/><circle cx="50" cy="54" r="21" fill="#f97316"/><circle cx="43" cy="48" r="4" fill="#ffffff"/><circle cx="58" cy="57" r="5" fill="#22c55e"/>'),
+travel: svgWrap('<rect x="24" y="30" width="52" height="54" rx="10" fill="#3b82f6"/><path d="M38 30V22C38 18 41 16 45 16H55C59 16 62 18 62 22V30" stroke="#1d4ed8" stroke-width="5"/><rect x="34" y="46" width="32" height="8" rx="4" fill="#fbbf24"/><circle cx="32" cy="86" r="5" fill="#1e293b"/><circle cx="68" cy="86" r="5" fill="#1e293b"/>'),
+work: svgWrap('<rect x="18" y="34" width="64" height="44" rx="9" fill="#6c2bd9"/><path d="M36 34V26C36 22 39 20 43 20H57C61 20 64 22 64 26V34" stroke="#4c1d95" stroke-width="5"/><rect x="18" y="50" width="64" height="7" fill="#a78bfa"/>'),
+tech: svgWrap('<rect x="16" y="24" width="68" height="44" rx="8" fill="#1e293b"/><rect x="23" y="31" width="54" height="30" rx="4" fill="#7c3aed"/><rect x="10" y="69" width="80" height="8" rx="4" fill="#64748b"/>'),
+nature: svgWrap('<circle cx="50" cy="42" r="22" fill="#10b981"/><rect x="45" y="60" width="10" height="24" rx="3" fill="#92400e"/><circle cx="34" cy="47" r="13" fill="#34d399"/>'),
+sport: svgWrap('<circle cx="50" cy="50" r="30" fill="#f97316"/><path d="M22 50H78M50 20V80" stroke="#7c2d12" stroke-width="4"/>'),
+health: svgWrap('<rect x="18" y="24" width="64" height="54" rx="14" fill="#ef4444"/><rect x="44" y="34" width="12" height="34" rx="3" fill="#ffffff"/><rect x="33" y="45" width="34" height="12" rx="3" fill="#ffffff"/>'),
+clothes: svgWrap('<path d="M32 22L50 30L68 22L84 36L74 48L66 42V80H34V42L26 48L16 36L32 22Z" fill="#8b5cf6"/>'),
+city: svgWrap('<rect x="18" y="34" width="22" height="50" rx="4" fill="#6366f1"/><rect x="44" y="20" width="24" height="64" rx="4" fill="#4f46e5"/><rect x="70" y="42" width="14" height="42" rx="3" fill="#818cf8"/><rect x="24" y="44" width="4" height="6" fill="#fde68a"/><rect x="50" y="32" width="5" height="7" fill="#fde68a"/>'),
+music: svgWrap('<path d="M38 66V26L74 18V58" stroke="#7c3aed" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="68" r="11" fill="#ec4899"/><circle cx="66" cy="60" r="11" fill="#7c3aed"/>'),
+study: svgWrap('<polygon points="50,20 88,38 50,56 12,38" fill="#4f46e5"/><path d="M26 45V66C26 72 37 78 50 78C63 78 74 72 74 66V45" fill="#7c3aed"/>'),
+finance: svgWrap('<circle cx="50" cy="50" r="30" fill="#fbbf24" stroke="#d97706" stroke-width="5"/><circle cx="50" cy="50" r="20" fill="#fde68a"/><rect x="46" y="34" width="8" height="32" rx="4" fill="#d97706"/>'),
+emotion: svgWrap('<circle cx="50" cy="50" r="32" fill="#fbbf24"/><circle cx="38" cy="42" r="5" fill="#1e1b4b"/><circle cx="62" cy="42" r="5" fill="#1e1b4b"/><path d="M34 58C38 70 62 70 66 58" stroke="#1e1b4b" stroke-width="5" stroke-linecap="round"/>'),
+time: svgWrap('<circle cx="50" cy="50" r="32" fill="#ede9fe" stroke="#6c2bd9" stroke-width="6"/><path d="M50 30V50L64 58" stroke="#4c1d95" stroke-width="6" stroke-linecap="round"/>'),
+animal: svgWrap('<circle cx="50" cy="54" r="24" fill="#f59e0b"/><circle cx="32" cy="34" r="9" fill="#d97706"/><circle cx="68" cy="34" r="9" fill="#d97706"/><circle cx="42" cy="50" r="4" fill="#1e1b4b"/><circle cx="58" cy="50" r="4" fill="#1e1b4b"/>'),
+tools: svgWrap('<rect x="44" y="34" width="12" height="50" rx="5" fill="#92400e"/><rect x="24" y="20" width="52" height="18" rx="6" fill="#64748b"/>'),
+home: svgWrap('<path d="M18 48L50 18L82 48V82H18V48Z" fill="#8b5cf6"/><rect x="40" y="56" width="20" height="26" rx="4" fill="#ffffff"/>'),
+abstract: svgWrap('<polygon points="50,14 61,38 86,42 68,60 72,86 50,73 28,86 32,60 14,42 39,38" fill="#7c3aed"/>')
+};
+
+// Dedicated 30 Household Item Illustrations
+var ITEM_SVGS = {
+'sofa': svgWrap('<rect x="12" y="34" width="76" height="32" rx="12" fill="#7c3aed"/><rect x="17" y="45" width="32" height="20" rx="7" fill="#a78bfa"/><rect x="51" y="45" width="32" height="20" rx="7" fill="#a78bfa"/><rect x="8" y="44" width="13" height="29" rx="6.5" fill="#5b21b6"/><rect x="79" y="44" width="13" height="29" rx="6.5" fill="#5b21b6"/><rect x="12" y="62" width="76" height="13" rx="5" fill="#6c2bd9"/><rect x="18" y="75" width="7" height="10" rx="2.5" fill="#4c1d95"/><rect x="75" y="75" width="7" height="10" rx="2.5" fill="#4c1d95"/><circle cx="32" cy="51" r="5" fill="#fde68a"/>'),
+'armchair': svgWrap('<rect x="22" y="24" width="56" height="38" rx="14" fill="#ec4899"/><rect x="29" y="32" width="42" height="26" rx="8" fill="#f472b6"/><rect x="15" y="44" width="13" height="28" rx="6.5" fill="#be185d"/><rect x="72" y="44" width="13" height="28" rx="6.5" fill="#be185d"/><rect x="20" y="58" width="60" height="15" rx="6" fill="#db2777"/><rect x="26" y="73" width="7" height="11" rx="2.5" fill="#831843"/><rect x="67" y="73" width="7" height="11" rx="2.5" fill="#831843"/>'),
+'coffee table': svgWrap('<ellipse cx="50" cy="48" rx="38" ry="15" fill="#b45309"/><ellipse cx="50" cy="43" rx="38" ry="15" fill="#d97706"/><rect x="22" y="56" width="7" height="24" rx="2.5" fill="#92400e"/><rect x="71" y="56" width="7" height="24" rx="2.5" fill="#92400e"/><rect x="43" y="36" width="14" height="10" rx="3" fill="#ffffff"/>'),
+'curtain': svgWrap('<rect x="16" y="18" width="68" height="64" rx="5" fill="#bae6fd" stroke="#64748b" stroke-width="3.5"/><rect x="10" y="15" width="80" height="7" rx="3.5" fill="#475569"/><path d="M16 20H46C39 44 37 62 31 82H16V20Z" fill="#7c3aed"/><path d="M84 20H54C61 44 63 62 69 82H84V20Z" fill="#7c3aed"/><circle cx="35" cy="45" r="4.5" fill="#fde68a"/>'),
+'rug': svgWrap('<rect x="13" y="28" width="74" height="44" rx="7" fill="#0d9488"/><rect x="20" y="35" width="60" height="30" rx="4" fill="#14b8a6"/><rect x="28" y="42" width="44" height="16" rx="3" fill="#fde68a"/><path d="M50 43L60 50L50 57L40 50Z" fill="#ef4444"/>'),
+'bookshelf': svgWrap('<rect x="20" y="13" width="60" height="74" rx="7" fill="#78350f"/><rect x="25" y="18" width="50" height="18" rx="3" fill="#fef3c7"/><rect x="25" y="41" width="50" height="18" rx="3" fill="#fef3c7"/><rect x="25" y="64" width="50" height="18" rx="3" fill="#fef3c7"/><rect x="28" y="21" width="8" height="15" rx="1.5" fill="#ef4444"/><rect x="38" y="20" width="9" height="16" rx="1.5" fill="#3b82f6"/><rect x="30" y="44" width="10" height="15" rx="1.5" fill="#8b5cf6"/><rect x="42" y="42" width="9" height="17" rx="1.5" fill="#f59e0b"/>'),
+'refrigerator': svgWrap('<rect x="25" y="12" width="50" height="76" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="3"/><line x1="25" y1="40" x2="75" y2="40" stroke="#0284c7" stroke-width="3"/><rect x="63" y="21" width="5" height="13" rx="2.5" fill="#0369a1"/><rect x="63" y="48" width="5" height="22" rx="2.5" fill="#0369a1"/>'),
+'stove': svgWrap('<rect x="15" y="28" width="70" height="48" rx="10" fill="#334155"/><circle cx="37" cy="46" r="9.5" fill="#0f172a" stroke="#f97316" stroke-width="3"/><circle cx="63" cy="46" r="9.5" fill="#0f172a" stroke="#f97316" stroke-width="3"/><circle cx="37" cy="64" r="4" fill="#94a3b8"/><circle cx="63" cy="64" r="4" fill="#94a3b8"/>'),
+'oven': svgWrap('<rect x="17" y="18" width="66" height="66" rx="10" fill="#475569"/><rect x="24" y="25" width="52" height="10" rx="3.5" fill="#1e293b"/><rect x="24" y="40" width="52" height="38" rx="6.5" fill="#0f172a" stroke="#94a3b8" stroke-width="2.5"/><rect x="29" y="45" width="42" height="28" rx="4" fill="#f97316" opacity="0.8"/>'),
+'faucet': svgWrap('<path d="M30 62V34C30 23 39 15 49 15C60 15 68 23 68 34V40" stroke="#64748b" stroke-width="10" stroke-linecap="round"/><rect x="18" y="60" width="38" height="10" rx="5" fill="#475569"/><path d="M68 45C68 45 75 55 75 61C75 65 72 69 68 69C64 69 61 65 61 61C61 55 68 45 68 45Z" fill="#0ea5e9"/>'),
+'dishwasher': svgWrap('<rect x="18" y="15" width="64" height="70" rx="10" fill="#e2e8f0" stroke="#64748b" stroke-width="2.5"/><rect x="24" y="21" width="52" height="12" rx="3.5" fill="#334155"/><circle cx="50" cy="58" r="14" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>'),
+'frying pan': svgWrap('<circle cx="40" cy="50" r="24" fill="#1e293b"/><circle cx="40" cy="50" r="19" fill="#334155"/><rect x="60" y="45" width="29" height="10" rx="5" transform="rotate(-24 60 45)" fill="#475569"/><circle cx="40" cy="50" r="10.5" fill="#ffffff"/><circle cx="42" cy="48" r="5" fill="#facc15"/>'),
+'pot': svgWrap('<rect x="22" y="38" width="56" height="36" rx="12" fill="#ef4444"/><rect x="11" y="45" width="12" height="7" rx="3.5" fill="#991b1b"/><rect x="77" y="45" width="12" height="7" rx="3.5" fill="#991b1b"/><ellipse cx="50" cy="38" rx="28" ry="7" fill="#f87171"/><rect x="38" y="27" width="24" height="7" rx="3.5" fill="#7f1d1d"/>'),
+'cutting board': svgWrap('<rect x="14" y="27" width="72" height="48" rx="10" fill="#d97706"/><rect x="19" y="32" width="62" height="38" rx="7" fill="#f59e0b"/><circle cx="24" cy="51" r="4" fill="#ffffff"/><rect x="36" y="40" width="32" height="9" rx="4.5" fill="#10b981"/><circle cx="48" cy="59" r="5.5" fill="#ef4444"/>'),
+'duvet': svgWrap('<rect x="14" y="40" width="72" height="34" rx="8" fill="#7c3aed"/><rect x="19" y="27" width="62" height="18" rx="8" fill="#ede9fe"/><rect x="24" y="30" width="23" height="12" rx="6" fill="#ffffff"/><rect x="53" y="30" width="23" height="12" rx="6" fill="#ffffff"/><rect x="12" y="64" width="76" height="12" rx="4.5" fill="#5b21b6"/>'),
+'wardrobe': svgWrap('<rect x="20" y="13" width="60" height="72" rx="8" fill="#92400e"/><rect x="25" y="18" width="23" height="60" rx="3.5" fill="#b45309"/><rect x="52" y="18" width="23" height="60" rx="3.5" fill="#b45309"/><circle cx="43" cy="48" r="3" fill="#fde68a"/><circle cx="57" cy="48" r="3" fill="#fde68a"/>'),
+'dresser': svgWrap('<rect x="17" y="23" width="66" height="56" rx="8" fill="#b45309"/><rect x="22" y="28" width="56" height="13" rx="3.5" fill="#f59e0b"/><rect x="22" y="45" width="56" height="13" rx="3.5" fill="#f59e0b"/><rect x="22" y="62" width="56" height="13" rx="3.5" fill="#f59e0b"/>'),
+'nightstand': svgWrap('<rect x="24" y="42" width="52" height="36" rx="8" fill="#8b5cf6"/><rect x="29" y="49" width="42" height="12" rx="3.5" fill="#c4b5fd"/><circle cx="50" cy="55" r="3" fill="#4c1d95"/><polygon points="40,38 60,38 55,23 45,23" fill="#fbbf24"/>'),
+'laundry basket': svgWrap('<path d="M20 37H80L72 78H28L20 37Z" fill="#06b6d4"/><rect x="15" y="32" width="70" height="8" rx="4" fill="#0891b2"/><circle cx="37" cy="28" r="8" fill="#f472b6"/><circle cx="53" cy="26" r="9" fill="#fbbf24"/>'),
+'bathtub': svgWrap('<path d="M13 52H87V62C87 74 77 81 65 81H35C23 81 13 74 13 62V52Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="3.5"/><rect x="10" y="45" width="80" height="9" rx="4.5" fill="#38bdf8"/><circle cx="32" cy="40" r="6" fill="#bae6fd"/><circle cx="46" cy="36" r="7.5" fill="#ffffff" stroke="#bae6fd" stroke-width="2"/>'),
+'towel': svgWrap('<rect x="22" y="20" width="56" height="8" rx="4" fill="#64748b"/><rect x="28" y="25" width="44" height="55" rx="7" fill="#10b981"/><rect x="28" y="60" width="44" height="6.5" fill="#a7f3d0"/>'),
+'washing machine': svgWrap('<rect x="19" y="14" width="62" height="72" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="3"/><circle cx="50" cy="56" r="20" fill="#0ea5e9" stroke="#334155" stroke-width="4"/><path d="M35 58C40 49 56 66 65 55" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round"/>'),
+'vacuum cleaner': svgWrap('<ellipse cx="37" cy="63" rx="18" ry="15" fill="#7c3aed"/><circle cx="32" cy="70" r="7.5" fill="#1e293b"/><path d="M47 53C58 33 70 37 70 65" stroke="#475569" stroke-width="5" stroke-linecap="round"/><rect x="61" y="65" width="24" height="10" rx="5" fill="#ec4899"/>'),
+'broom': svgWrap('<rect x="47" y="12" width="6.5" height="48" rx="3.25" transform="rotate(15 47 12)" fill="#b45309"/><path d="M30 55L55 62L60 85L15 77L30 55Z" fill="#f59e0b"/><path d="M28 55L55 62" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/>'),
+'iron': svgWrap('<path d="M18 63H80C80 48 68 40 53 40H33C23 40 18 50 18 63Z" fill="#3b82f6"/><path d="M23 40C25 28 35 23 47 23H60C65 23 70 28 72 40" stroke="#1d4ed8" stroke-width="7.5" stroke-linecap="round"/><rect x="17" y="63" width="65" height="8" rx="4" fill="#1e293b"/>'),
+'pillow': svgWrap('<rect x="13" y="28" width="74" height="44" rx="20" fill="#c4b5fd"/><rect x="18" y="33" width="64" height="34" rx="15" fill="#ede9fe"/><path d="M30 50C40 45 60 45 70 50" stroke="#a78bfa" stroke-width="3.5" stroke-linecap="round"/>'),
+'lamp': svgWrap('<polygon points="28,45 72,45 62,17 38,17" fill="#fbbf24"/><rect x="47.5" y="45" width="5" height="30" rx="2.5" fill="#475569"/><ellipse cx="50" cy="77" rx="18" ry="6" fill="#334155"/>'),
+'mirror': svgWrap('<ellipse cx="50" cy="48" rx="25" ry="35" fill="#94a3b8" stroke="#7c3aed" stroke-width="5"/><ellipse cx="50" cy="48" rx="21" ry="31" fill="#e0f2fe"/><path d="M37 33L48 23M33 48L57 27" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>'),
+'microwave': svgWrap('<rect x="12" y="26" width="76" height="48" rx="9" fill="#334155"/><rect x="18" y="32" width="46" height="36" rx="5" fill="#0f172a"/><rect x="22" y="36" width="38" height="28" rx="3" fill="#fde68a" opacity="0.75"/><circle cx="75" cy="42" r="4.5" fill="#94a3b8"/><circle cx="75" cy="56" r="4.5" fill="#38bdf8"/>'),
+'trash can': svgWrap('<rect x="26" y="30" width="48" height="54" rx="8" fill="#64748b"/><rect x="22" y="24" width="56" height="8" rx="4" fill="#475569"/><rect x="41" y="18" width="18" height="6" rx="3" fill="#334155"/>')
+};
+
+function getCardSvg(card) {
+if (!card) return CATEGORY_SVGS.home;
+var cleaned = sanitizeSvgMarkup(card.svgMarkup || '');
+if (cleaned) return cleaned;
+var key = String(card.word || '').toLowerCase().trim();
+if (ITEM_SVGS[key]) return ITEM_SVGS[key];
+var cat = String(card.iconCategory || '').toLowerCase().trim();
+if (CATEGORY_SVGS[cat]) return CATEGORY_SVGS[cat];
+var hay = (key + ' ' + String(card.category || '')).toLowerCase();
+if (/food|eat|cook|meal/.test(hay)) return CATEGORY_SVGS.food;
+if (/travel|trip|airport|flight/.test(hay)) return CATEGORY_SVGS.travel;
+if (/work|job|office|meeting/.test(hay)) return CATEGORY_SVGS.work;
+if (/tech|phone|laptop|web/.test(hay)) return CATEGORY_SVGS.tech;
+if (/nature|tree|sea|rain/.test(hay)) return CATEGORY_SVGS.nature;
+if (/sport|gym|run|ball/.test(hay)) return CATEGORY_SVGS.sport;
+if (/health|med|doctor/.test(hay)) return CATEGORY_SVGS.health;
+if (/cloth|shirt|shoe|dress/.test(hay)) return CATEGORY_SVGS.clothes;
+if (/city|street|bus|car/.test(hay)) return CATEGORY_SVGS.city;
+if (/music|song|guitar/.test(hay)) return CATEGORY_SVGS.music;
+if (/study|school|exam|book/.test(hay)) return CATEGORY_SVGS.study;
+if (/money|bank|finance/.test(hay)) return CATEGORY_SVGS.finance;
+if (/happy|sad|feel|emotion/.test(hay)) return CATEGORY_SVGS.emotion;
+if (/time|clock|hour|day/.test(hay)) return CATEGORY_SVGS.time;
+if (/dog|cat|bird|animal/.test(hay)) return CATEGORY_SVGS.animal;
+if (/tool|hammer|wrench/.test(hay)) return CATEGORY_SVGS.tools;
+return CATEGORY_SVGS.abstract;
+}
+
+// =====================================================================
+// 4. BUILT-IN 30 HOUSEHOLD WORDS
+// =====================================================================
+var DEFAULT_WORDS = [
+{ id: 'h1', word: 'Sofa', typeWord: 'SOFA', meaning: 'Kanepe / Koltuk', category: 'LIVING', hint: 'Oturma odasında birden fazla kişinin oturduğu büyük mobilya.', example: 'We watched a movie together on the sofa.', iconCategory: 'home', imagePrompt: 'modern purple sofa studio photo white background', topic: 'Household' },
+{ id: 'h2', word: 'Armchair', typeWord: 'ARMCHAIR', meaning: 'Tekli koltuk', category: 'LIVING', hint: 'Kolçaklı tek kişilik rahat oturma odası koltuğu.', example: 'Grandpa likes reading in the armchair.', iconCategory: 'home', imagePrompt: 'pink velvet armchair studio photo white background', topic: 'Household' },
+{ id: 'h3', word: 'Coffee table', typeWord: 'COFFEE TABLE', meaning: 'Orta sehpa', category: 'LIVING', hint: 'Kanepenin önünde duran alçak oturma odası sehpası.', example: 'She placed two mugs on the coffee table.', iconCategory: 'home', imagePrompt: 'wooden oval coffee table with mug white background', topic: 'Household' },
+{ id: 'h4', word: 'Curtain', typeWord: 'CURTAIN', meaning: 'Perde', category: 'LIVING', hint: 'Pencereyi ve ışığı kapatmak için asılan kumaş.', example: 'Please close the curtain to block the sun.', iconCategory: 'home', imagePrompt: 'purple window curtain daylight minimalist', topic: 'Household' },
+{ id: 'h5', word: 'Rug', typeWord: 'RUG', meaning: 'Halı / Kilim', category: 'LIVING', hint: 'Zemini kaplayan ve sıcak tutan dokuma örtü.', example: 'There is a warm wool rug under the desk.', iconCategory: 'home', imagePrompt: 'teal woven patterned area rug top view', topic: 'Household' },
+{ id: 'h6', word: 'Bookshelf', typeWord: 'BOOKSHELF', meaning: 'Kitaplık', category: 'LIVING', hint: 'Kitapları düzenli şekilde dizdiğimiz raflı mobilya.', example: 'I organized all my novels on the bookshelf.', iconCategory: 'study', imagePrompt: 'wooden bookshelf with colorful books white background', topic: 'Household' },
+{ id: 'h7', word: 'Refrigerator', typeWord: 'FRIDGE', meaning: 'Buzdolabı', category: 'KITCHEN', hint: 'Yiyecekleri soğuk ve taze tutan büyük mutfak cihazı.', example: 'Put the milk back in the refrigerator.', iconCategory: 'food', imagePrompt: 'stainless steel refrigerator studio photo white background', topic: 'Household' },
+{ id: 'h8', word: 'Stove', typeWord: 'STOVE', meaning: 'Ocak', category: 'KITCHEN', hint: 'Üzerinde tencere ve tava ile yemek pişirdiğimiz bölüm.', example: 'The soup is simmering gently on the stove.', iconCategory: 'food', imagePrompt: 'modern kitchen stove cooker white background', topic: 'Household' },
+{ id: 'h9', word: 'Oven', typeWord: 'OVEN', meaning: 'Fırın', category: 'KITCHEN', hint: 'Kek, börek ve tepsi yemekleri pişirilen kapalı cihaz.', example: 'Preheat the oven before baking the cake.', iconCategory: 'food', imagePrompt: 'built-in kitchen oven glowing light', topic: 'Household' },
+{ id: 'h10', word: 'Faucet', typeWord: 'FAUCET', meaning: 'Musluk', category: 'KITCHEN', hint: 'Lavabonun üstündeki suyu açıp kapattığımız parça.', example: 'Turn off the faucet tightly after washing.', iconCategory: 'home', imagePrompt: 'chrome kitchen faucet water drop white background', topic: 'Household' },
+{ id: 'h11', word: 'Dishwasher', typeWord: 'DISHWASHER', meaning: 'Bulaşık makinesi', category: 'KITCHEN', hint: 'Tabak ve bardakları otomatik yıkayan beyaz eşya.', example: 'Load the dirty plates into the dishwasher.', iconCategory: 'home', imagePrompt: 'modern white dishwasher machine white background', topic: 'Household' },
+{ id: 'h12', word: 'Frying pan', typeWord: 'FRYING PAN', meaning: 'Kızartma tavası', category: 'KITCHEN', hint: 'Yumurta veya et kızartmak için kullanılan saplı araç.', example: 'Heat olive oil in the frying pan.', iconCategory: 'food', imagePrompt: 'black frying pan fried egg top view', topic: 'Household' },
+{ id: 'h13', word: 'Pot', typeWord: 'POT', meaning: 'Tencere', category: 'KITCHEN', hint: 'Çorba ve sulu yemek pişirilen derin mutfak kabı.', example: 'Boil some pasta in that large pot.', iconCategory: 'food', imagePrompt: 'red cooking pot with lid white background', topic: 'Household' },
+{ id: 'h14', word: 'Cutting board', typeWord: 'CUTTING BOARD', meaning: 'Kesme tahtası', category: 'KITCHEN', hint: 'Sebze ve et doğrarken altına konulan yüzey.', example: 'Chop the onions on the cutting board.', iconCategory: 'food', imagePrompt: 'wooden cutting board sliced vegetables', topic: 'Household' },
+{ id: 'h15', word: 'Duvet', typeWord: 'DUVET', meaning: 'Yorgan', category: 'BEDROOM', hint: 'Uyurken üzerimize örttüğümüz kalın ve yumuşak örtü.', example: 'It is cold tonight, so pull up the duvet.', iconCategory: 'home', imagePrompt: 'lavender plush duvet comforter bed', topic: 'Household' },
+{ id: 'h16', word: 'Wardrobe', typeWord: 'WARDROBE', meaning: 'Gardırop / Dolap', category: 'BEDROOM', hint: 'Kıyafetlerimizi astığımız büyük yatak odası dolabı.', example: 'Hang your winter coat inside the wardrobe.', iconCategory: 'clothes', imagePrompt: 'wooden wardrobe closet white background', topic: 'Household' },
+{ id: 'h17', word: 'Dresser', typeWord: 'DRESSER', meaning: 'Şifonyer', category: 'BEDROOM', hint: 'Yatak odasındaki çok çekmeceli dolap.', example: 'My socks are in the top drawer of the dresser.', iconCategory: 'home', imagePrompt: 'wooden bedroom dresser minimalist', topic: 'Household' },
+{ id: 'h18', word: 'Nightstand', typeWord: 'NIGHTSTAND', meaning: 'Komodin', category: 'BEDROOM', hint: 'Yatağın hemen yanında duran küçük başucu sehpası.', example: 'Put your alarm clock on the nightstand.', iconCategory: 'home', imagePrompt: 'purple nightstand table with yellow lamp', topic: 'Household' },
+{ id: 'h19', word: 'Laundry basket', typeWord: 'LAUNDRY', meaning: 'Kirli sepeti', category: 'BEDROOM', hint: 'Yıkanacak kıyafetlerin toplandığı sepet.', example: 'Drop your shirts into the laundry basket.', iconCategory: 'clothes', imagePrompt: 'cyan laundry basket folded clothes', topic: 'Household' },
+{ id: 'h20', word: 'Bathtub', typeWord: 'BATHTUB', meaning: 'Küvet', category: 'BATHROOM', hint: 'Banyoda su doldurup uzanılan büyük tekne.', example: 'He filled the bathtub with warm water.', iconCategory: 'home', imagePrompt: 'white bathtub soap bubbles minimalist', topic: 'Household' },
+{ id: 'h21', word: 'Towel', typeWord: 'TOWEL', meaning: 'Havlu', category: 'BATHROOM', hint: 'Duştan veya el yıkamadan sonra kurulanmak için kullanılır.', example: 'Grab a clean towel after your shower.', iconCategory: 'home', imagePrompt: 'emerald green bath towel rack', topic: 'Household' },
+{ id: 'h22', word: 'Washing machine', typeWord: 'WASHER', meaning: 'Çamaşır makinesi', category: 'CLEANING', hint: 'Kıyafetleri su ve deterjanla yıkayan beyaz eşya.', example: 'Start the washing machine with cold water.', iconCategory: 'clothes', imagePrompt: 'modern front load washing machine white background', topic: 'Household' },
+{ id: 'h23', word: 'Vacuum cleaner', typeWord: 'VACUUM', meaning: 'Elektrikli süpürge', category: 'CLEANING', hint: 'Halı ve zeminlerdeki tozu vakumlayarak çeken cihaz.', example: 'Use the vacuum cleaner on the carpet.', iconCategory: 'tools', imagePrompt: 'purple canister vacuum cleaner white background', topic: 'Household' },
+{ id: 'h24', word: 'Broom', typeWord: 'BROOM', meaning: 'Süpürge (Saplı)', category: 'CLEANING', hint: 'Faraşla birlikte kullanılan elektriksiz klasik süpürge.', example: 'Sweep the kitchen crumbs with the broom.', iconCategory: 'tools', imagePrompt: 'wooden handle sweeping broom white background', topic: 'Household' },
+{ id: 'h25', word: 'Iron', typeWord: 'IRON', meaning: 'Ütü', category: 'CLEANING', hint: 'Kırışık kıyafetleri düzleştiren sıcak ev aleti.', example: 'Be careful, the iron is still hot.', iconCategory: 'tools', imagePrompt: 'blue steam clothes iron white background', topic: 'Household' },
+{ id: 'h26', word: 'Pillow', typeWord: 'PILLOW', meaning: 'Yastık', category: 'BEDROOM', hint: 'Uyurken başımızın altına koyduğumuz yumuşak minder.', example: 'This soft pillow helps me sleep well.', iconCategory: 'home', imagePrompt: 'soft fluffy lavender pillow white background', topic: 'Household' },
+{ id: 'h27', word: 'Lamp', typeWord: 'LAMP', meaning: 'Lamba / Abajur', category: 'LIVING', hint: 'Odayı veya masayı aydınlatan ışıklı ev eşyası.', example: 'Turn on the lamp so you can read better.', iconCategory: 'home', imagePrompt: 'warm yellow table lamp white background', topic: 'Household' },
+{ id: 'h28', word: 'Mirror', typeWord: 'MIRROR', meaning: 'Ayna', category: 'BATHROOM', hint: 'Kendimize baktığımız yansıtıcı cam yüzey.', example: 'She checked her hair in the mirror.', iconCategory: 'home', imagePrompt: 'oval bathroom mirror purple frame', topic: 'Household' },
+{ id: 'h29', word: 'Microwave', typeWord: 'MICROWAVE', meaning: 'Mikrodalga', category: 'KITCHEN', hint: 'Yemekleri saniyeler içinde ısıtan mutfak cihazı.', example: 'Warm up the soup in the microwave.', iconCategory: 'food', imagePrompt: 'modern microwave oven studio photo white background', topic: 'Household' },
+{ id: 'h30', word: 'Trash can', typeWord: 'TRASH CAN', meaning: 'Çöp kutusu', category: 'KITCHEN', hint: 'Atıkları ve boş paketleri içine attığımız kapaklı kutu.', example: 'Throw the empty bottle in the trash can.', iconCategory: 'home', imagePrompt: 'modern kitchen trash can bin white background', topic: 'Household' }
+];
+
+// =====================================================================
+// 5. INDEXEDDB AI IMAGE MATCH PIPELINE (NON-BLOCKING + SVG FALLBACK)
+// =====================================================================
+var ImageMatchPipeline = (function() {
+var DB_NAME = 'novma_image_cache_v1';
+var STORE_NAME = 'images';
+var dbPromise = null;
+var memCache = new Map();
+var queue = [];
+var pendingKeys = new Set();
+var activeCount = 0;
+
+function getDb() {
+if (dbPromise) return dbPromise;
+dbPromise = new Promise(function(resolve) {
+try {
+if (!window.indexedDB) { resolve(null); return; }
+var req = window.indexedDB.open(DB_NAME, 1);
+req.onupgradeneeded = function(e) {
+var db = e.target.result;
+if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+};
+req.onsuccess = function(e) { resolve(e.target.result); };
+req.onerror = function() { resolve(null); };
+} catch (e) { resolve(null); }
+});
+return dbPromise;
+}
+
+function getCached(word) {
+var key = String(word || '').toLowerCase().trim();
+if (memCache.has(key)) return Promise.resolve(memCache.get(key));
+return getDb().then(function(db) {
+if (!db) return null;
+return new Promise(function(resolve) {
+try {
+var tx = db.transaction(STORE_NAME, 'readonly');
+var req = tx.objectStore(STORE_NAME).get(key);
+req.onsuccess = function() {
+if (req.result) memCache.set(key, req.result);
+resolve(req.result || null);
+};
+req.onerror = function() { resolve(null); };
+} catch (e) { resolve(null); }
+});
+});
+}
+
+function setCached(word, dataUrl) {
+var key = String(word || '').toLowerCase().trim();
+memCache.set(key, dataUrl);
+return getDb().then(function(db) {
+if (!db) return;
+try {
+var tx = db.transaction(STORE_NAME, 'readwrite');
+tx.objectStore(STORE_NAME).put(dataUrl, key);
+} catch (e) {}
+});
+}
+
+function countCached() {
+return getDb().then(function(db) {
+if (!db) return memCache.size;
+return new Promise(function(resolve) {
+try {
+var tx = db.transaction(STORE_NAME, 'readonly');
+var req = tx.objectStore(STORE_NAME).count();
+req.onsuccess = function() { resolve(req.result || memCache.size); };
+req.onerror = function() { resolve(memCache.size); };
+} catch (e) { resolve(memCache.size); }
+});
+});
+}
+
+function clearCache() {
+memCache.clear();
+return getDb().then(function(db) {
+if (!db) return;
+return new Promise(function(resolve) {
+try {
+var tx = db.transaction(STORE_NAME, 'readwrite');
+var req = tx.objectStore(STORE_NAME).clear();
+req.onsuccess = function() { resolve(); };
+req.onerror = function() { resolve(); };
+} catch (e) { resolve(); }
+});
+});
+}
+
+function updateChip() {
+var chip = el('imgAiStatusChip');
+if (chip) chip.classList.toggle('hidden', activeCount === 0 && queue.length === 0);
+}
+
+async function generateImage(card, apiKey) {
+var promptText = (card.imagePrompt || '').trim() || ('clean bright studio illustration of ' + card.word + ' on white background, no text');
+try {
+var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=' + encodeURIComponent(apiKey), {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+contents: [{ parts: [{ text: promptText }] }],
+generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+})
+});
+if (resp.ok) {
+var data = await resp.json();
+var parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+for (var i = 0; i < parts.length; i++) {
+if (parts[i].inlineData && parts[i].inlineData.data) {
+return 'data:' + (parts[i].inlineData.mimeType || 'image/png') + ';base64,' + parts[i].inlineData.data;
+}
+}
+}
+} catch (e) {}
+return null;
+}
+
+function processQueue() {
+updateChip();
+while (activeCount < 2 && queue.length > 0) {
+var task = queue.shift();
+activeCount++;
+updateChip();
+(function(t) {
+generateImage(t.card, t.apiKey).then(function(url) {
+if (url) {
+setCached(t.card.word, url);
+if (typeof t.onReady === 'function') t.onReady(url, t.card.word);
+}
+}).catch(function() {}).finally(function() {
+pendingKeys.delete(String(t.card.word || '').toLowerCase().trim());
+activeCount = Math.max(0, activeCount - 1);
+processQueue();
+});
+})(task);
+}
+}
+
+function requestImage(card, onReady) {
+if (!card || !card.word) return;
+var apiKey = safeGetLS(LS_API_KEY).trim();
+var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
+var key = String(card.word || '').toLowerCase().trim();
+getCached(card.word).then(function(cached) {
+if (cached) {
+if (typeof onReady === 'function') onReady(cached, card.word);
+return;
+}
+if (!apiKey || !enabled || pendingKeys.has(key)) return;
+pendingKeys.add(key);
+queue.push({ card: card, apiKey: apiKey, onReady: onReady });
+processQueue();
+});
+}
+
+function prefetch(cards) {
+var apiKey = safeGetLS(LS_API_KEY).trim();
+var enabled = safeGetLS(LS_AI_IMAGES) !== 'false';
+if (!apiKey || !enabled || !Array.isArray(cards)) return;
+cards.slice(0, 6).forEach(function(c) { requestImage(c, null); });
+}
+
+return { requestImage: requestImage, prefetch: prefetch, countCached: countCached, clearCache: clearCache };
+})();
+
+// =====================================================================
+// 6. SILENT-SWITCH-SAFE SOUND ENGINE (PCM16 WAV + Web Audio Fallback)
+// =====================================================================
+var SoundEngine = (function() {
+var ctx = null;
+var unlocked = false;
+var wavUrls = {};
+
+function makeWavUrl(notes) {
+var sr = 22050;
+var totalSamples = 0;
+for (var i = 0; i < notes.length; i++) totalSamples += Math.floor((notes[i].d || 0.08) * sr);
+totalSamples = Math.max(100, totalSamples);
+var buffer = new ArrayBuffer(44 + totalSamples * 2);
+var view = new DataView(buffer);
+var writeStr = function(off, str) {
+for (var j = 0; j < str.length; j++) view.setUint8(off + j, str.charCodeAt(j));
+};
+writeStr(0, 'RIFF');
+view.setUint32(4, 36 + totalSamples * 2, true);
+writeStr(8, 'WAVE');
+writeStr(12, 'fmt ');
+view.setUint32(16, 16, true);
+view.setUint16(20, 1, true);
+view.setUint16(22, 1, true);
+view.setUint32(24, sr, true);
+view.setUint32(28, sr * 2, true);
+view.setUint16(32, 2, true);
+view.setUint16(34, 16, true);
+writeStr(36, 'data');
+view.setUint32(40, totalSamples * 2, true);
+
+var pos = 0;
+for (var k = 0; k < notes.length; k++) {
+var n = notes[k];
+var len = Math.floor((n.d || 0.08) * sr);
+var freq = n.f || 0;
+var vol = n.v || 0.28;
+for (var s = 0; s < len; s++) {
+var t = s / sr;
+var env = Math.min(1, s / 120) * Math.min(1, (len - s) / Math.max(1, len * 0.65));
+var sample = freq > 0 ? Math.sin(2 * Math.PI * freq * t) * vol * env : 0;
+view.setInt16(44 + (pos + s) * 2, Math.max(-32768, Math.min(32767, Math.floor(sample * 32767))), true);
+}
+pos += len;
+}
+return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+}
+
+try {
+wavUrls.success = makeWavUrl([{ f: 987.77, d: 0.075, v: 0.34 }, { f: 1318.51, d: 0.19, v: 0.38 }]);
+wavUrls.wrong = makeWavUrl([{ f: 220, d: 0.11, v: 0.30 }, { f: 165, d: 0.18, v: 0.28 }]);
+wavUrls.lose = makeWavUrl([{ f: 392, d: 0.14, v: 0.30 }, { f: 349.23, d: 0.14, v: 0.28 }, { f: 311.13, d: 0.16, v: 0.26 }, { f: 261.63, d: 0.30, v: 0.28 }]);
+wavUrls.flip = makeWavUrl([{ f: 520, d: 0.055, v: 0.20 }]);
+wavUrls.tap = makeWavUrl([{ f: 680, d: 0.03, v: 0.16 }]);
+wavUrls.letter = makeWavUrl([{ f: 880, d: 0.07, v: 0.25 }]);
+wavUrls.hint = makeWavUrl([{ f: 1046.5, d: 0.06, v: 0.25 }, { f: 1567.98, d: 0.14, v: 0.28 }]);
+wavUrls.speed = makeWavUrl([{ f: 660, d: 0.07, v: 0.28 }, { f: 880, d: 0.11, v: 0.32 }]);
+} catch (e) {}
+
+function unlock() {
+try {
+if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+navigator.audioSession.type = 'playback';
+}
+} catch (e) {}
+if (!unlocked) {
+unlocked = true;
+try {
+var AC = window.AudioContext || window.webkitAudioContext;
+if (AC) {
+ctx = new AC();
+if (ctx.state === 'suspended') ctx.resume();
+}
+} catch (e) {}
+}
+}
+
+function play(name) {
+unlock();
+if (wavUrls[name]) {
+try {
+var a = new Audio(wavUrls[name]);
+a.volume = 0.78;
+var p = a.play();
+if (p && typeof p.catch === 'function') p.catch(function() {});
+return;
+} catch (e) {}
+}
+if (ctx) {
+try {
+var osc = ctx.createOscillator();
+var g = ctx.createGain();
+osc.connect(g);
+g.connect(ctx.destination);
+osc.frequency.value = name === 'wrong' ? 200 : (name === 'lose' ? 260 : 880);
+g.gain.setValueAtTime(0.12, ctx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+osc.start();
+osc.stop(ctx.currentTime + 0.16);
+} catch (e) {}
+}
+}
+
+return {
+unlock: unlock,
+playSuccess: function() { play('success'); },
+playWrong: function() { play('wrong'); },
+playLose: function() { play('lose'); },
+playFlip: function() { play('flip'); },
+playKeyTap: function() { play('tap'); },
+playCorrectLetter: function() { play('letter'); },
+playHint: function() { play('hint'); },
+playSpeedUp: function() { play('speed'); }
+};
+})();
+
+// =====================================================================
+// 7. SPEECH ENGINE (Gemini TTS + Instant Web Speech Fallback)
+// =====================================================================
+var SpeechEngine = (function() {
+var ttsCache = new Map();
+var activeAudio = null;
+var speakSeq = 0;
+
+function stopAll() {
+speakSeq += 1;
+if (activeAudio) {
+try { activeAudio.pause(); activeAudio.currentTime = 0; } catch (e) {}
+activeAudio = null;
+}
+try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+document.querySelectorAll('.speaker-btn.speaking').forEach(function(b) { b.classList.remove('speaking'); });
+}
+
+function markSpeaking(active) {
+document.querySelectorAll('.speaker-btn').forEach(function(b) { b.classList.toggle('speaking', !!active); });
+}
+
+function pcmBase64ToWavUrl(b64) {
+var raw = atob(b64);
+var pcmLen = raw.length;
+var sr = 24000;
+var buffer = new ArrayBuffer(44 + pcmLen);
+var view = new DataView(buffer);
+var writeStr = function(off, str) {
+for (var i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+};
+writeStr(0, 'RIFF');
+view.setUint32(4, 36 + pcmLen, true);
+writeStr(8, 'WAVE');
+writeStr(12, 'fmt ');
+view.setUint32(16, 16, true);
+view.setUint16(20, 1, true);
+view.setUint16(22, 1, true);
+view.setUint32(24, sr, true);
+view.setUint32(28, sr * 2, true);
+view.setUint16(32, 2, true);
+view.setUint16(34, 16, true);
+writeStr(36, 'data');
+view.setUint32(40, pcmLen, true);
+for (var i = 0; i < pcmLen; i++) view.setUint8(44 + i, raw.charCodeAt(i));
+return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+}
+
+function speakWebSpeech(text, mySeq) {
+try {
+if (!('speechSynthesis' in window)) return;
+window.speechSynthesis.cancel();
+var u = new SpeechSynthesisUtterance(text);
+u.lang = 'en-US';
+u.rate = 0.92;
+u.onstart = function() { if (mySeq === speakSeq) markSpeaking(true); };
+u.onend = function() { if (mySeq === speakSeq) markSpeaking(false); };
+u.onerror = function() { if (mySeq === speakSeq) markSpeaking(false); };
+window.speechSynthesis.speak(u);
+} catch (e) { markSpeaking(false); }
+}
+
+async function speak(rawText, isFullSentence) {
+if (!rawText) return;
+var clean = isFullSentence
+? String(rawText).trim()
+: String(rawText).split('/')[0].replace(/\(.*?\)/g, '').trim();
+if (!clean) return;
+stopAll();
+var mySeq = speakSeq;
+SoundEngine.unlock();
+
+var key = clean.toLowerCase();
+if (ttsCache.has(key)) {
+try {
+var ca = new Audio(ttsCache.get(key));
+activeAudio = ca;
+markSpeaking(true);
+ca.onended = function() { if (mySeq === speakSeq) markSpeaking(false); };
+await ca.play();
+return;
+} catch (e) {}
+}
+
+var apiKey = safeGetLS(LS_API_KEY).trim();
+if (apiKey && !isFullSentence) {
+try {
+var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(apiKey), {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+contents: [{ parts: [{ text: clean }] }],
+generationConfig: {
+responseModalities: ['AUDIO'],
+speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
+}
+})
+});
+if (mySeq !== speakSeq) return;
+if (resp.ok) {
+var data = await resp.json();
+var b64 = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].inlineData && data.candidates[0].content.parts[0].inlineData.data;
+if (b64) {
+var wavUrl = pcmBase64ToWavUrl(b64);
+ttsCache.set(key, wavUrl);
+if (mySeq !== speakSeq) return;
+var a = new Audio(wavUrl);
+activeAudio = a;
+markSpeaking(true);
+a.onended = function() { if (mySeq === speakSeq) markSpeaking(false); };
+await a.play();
+return;
+}
+}
+} catch (e) {}
+}
+if (mySeq === speakSeq) speakWebSpeech(clean, mySeq);
+}
+
+return { speak: speak, stopAll: stopAll };
+})();
+
+// =====================================================================
+// 8. REWARD LINK PARSER (IG / YOUTUBE / MP4)
+// =====================================================================
+function resolveRewardItem(rawLine) {
+var s = String(rawLine || '').trim();
+if (!s) return null;
+if (/instagram\.com\/share\//i.test(s)) {
+return { type: 'ig_share_warning', raw: s, embedUrl: '', originalUrl: s };
+}
+var igMatch = s.match(/https?:\/\/(?:www\.|m\.)?instagram\.com\/(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+if (igMatch) {
+var pathType = igMatch[1].toLowerCase() === 'reels' ? 'reel' : igMatch[1].toLowerCase();
+var code = igMatch[2];
+return {
+type: 'instagram',
+raw: s,
+embedUrl: 'https://www.instagram.com/' + pathType + '/' + code + '/embed/',
+originalUrl: 'https://www.instagram.com/' + pathType + '/' + code + '/'
+};
+}
+var ytMatch = s.match(/(?:youtube\.com\/(?:shorts\/|watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+if (ytMatch) {
+var ytId = ytMatch[1];
+return {
+type: 'youtube',
+raw: s,
+embedUrl: 'https://www.youtube.com/embed/' + ytId + '?autoplay=1&playsinline=1&rel=0',
+originalUrl: 'https://www.youtube.com/watch?v=' + ytId
+};
+}
+if (/\.(mp4|m4v|mov|webm)(?:[?#].*)?$/i.test(s)) {
+return { type: 'video', raw: s, embedUrl: s, originalUrl: s };
+}
+return null;
+}
+
+function parseRewardEntries(rawText) {
+var text = String(rawText || '');
+var candidates = [];
+var seen = new Set();
+var hasShareWarning = false;
+
+var attrRegex = /(?:data-instgrm-permalink|href)\s*=\s*["'](https?:\/\/(?:www\.|m\.)?instagram\.com\/[^"']+)["']/gi;
+var m;
+while ((m = attrRegex.exec(text)) !== null) {
+if (m[1]) candidates.push(m[1].replace(/&amp;/g, '&'));
+}
+text.split(/\r?\n/).forEach(function(l) {
+var line = l.trim();
+if (!line || line.indexOf('<blockquote') !== -1 || line.indexOf('<script') !== -1 || line.indexOf('</') !== -1) return;
+candidates.push(line);
+});
+
+var valid = [];
+candidates.forEach(function(cand) {
+var item = resolveRewardItem(cand);
+if (!item) return;
+if (item.type === 'ig_share_warning') { hasShareWarning = true; return; }
+var key = item.type + ':' + item.embedUrl;
+if (!seen.has(key)) {
+seen.add(key);
+valid.push(item);
+}
+});
+return { valid: valid, hasShareWarning: hasShareWarning };
+}
+
+// =====================================================================
+// 9. APP STATE & PERSISTENT TOPIC-GROUPED LIBRARY
+// =====================================================================
+var state = {
+deckName: 'Household',
+deck: DEFAULT_WORDS.slice(),
+mode: 'flashcards',
+timed: true,
+lives: MAX_LIVES,
+index: 0,
+score: 0,
+streak: 0,
+roundAttempts: 0,
+roundHistory: [],
+timeoutCount: 0,
+attemptStartTime: Date.now(),
+countdownTimer: null,
+remainingSec: COUNTDOWN_SEC,
+flipped: false,
+locked: false,
+knownLibrary: {},
+libExpandedTopics: {},
+libConfirmClearAll: false,
+libConfirmDeleteTopic: '',
+wgRevealed: [],
+wgUsedKeys: {},
+imgQueue: [],
+imgIdx: 0,
+imgTarget: null,
+lastRewardIdx: -1,
+firstGestureDone: false
+};
+
+try {
+var kl = JSON.parse(safeGetLS(LS_KNOWN_LIBRARY) || '{}');
+if (kl && typeof kl === 'object' && !Array.isArray(kl)) state.knownLibrary = kl;
+} catch (e) {
+state.knownLibrary = {};
+}
+
+function normalizeTopicKey(name) {
+return String(name || 'Household').trim() || 'Household';
+}
+function normalizeWordKey(word) {
+return String(word || '').split('/')[0].replace(/\(.*?\)/g, '').trim().toLowerCase() || String(word || '').trim().toLowerCase();
+}
+function saveKnownLibrary() {
+safeSetLS(LS_KNOWN_LIBRARY, JSON.stringify(state.knownLibrary));
+}
+function getTotalKnownWordsCount() {
+var total = 0;
+Object.keys(state.knownLibrary).forEach(function(tk) {
+var wordsMap = state.knownLibrary[tk];
+if (wordsMap && typeof wordsMap === 'object') {
+total += Object.keys(wordsMap).length;
+}
+});
+return total;
+}
+function recordKnownWord(card) {
+if (!card || !card.word) return;
+var topicName = normalizeTopicKey(card.topic || state.deckName || 'Household');
+var wordKey = normalizeWordKey(card.word);
+if (!state.knownLibrary[topicName] || typeof state.knownLibrary[topicName] !== 'object') {
+state.knownLibrary[topicName] = {};
+}
+var existing = state.knownLibrary[topicName][wordKey];
+var now = Date.now();
+if (existing) {
+existing.timesKnown = (existing.timesKnown || 1) + 1;
+existing.masteredAt = now;
+} else {
+state.knownLibrary[topicName][wordKey] = {
+word: String(card.word || '').trim(),
+meaning: String(card.meaning || '').trim(),
+category: String(card.category || '').trim(),
+hint: String(card.hint || '').trim(),
+example: String(card.example || '').trim(),
+iconCategory: String(card.iconCategory || 'home').toLowerCase(),
+svgMarkup: card.svgMarkup ? sanitizeSvgMarkup(card.svgMarkup).slice(0, 3500) : '',
+topic: topicName,
+masteredAt: now,
+timesKnown: 1
+};
+}
+saveKnownLibrary();
+}
+
+function formatExampleHtml(sentence, word) {
+var safeSentence = escapeHtml(sentence || '');
+if (!safeSentence || !word) return safeSentence;
+var primary = String(word).split('/')[0].replace(/\(.*?\)/g, '').trim();
+if (!primary) return safeSentence;
+var escaped = primary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+try {
+var re = new RegExp('(' + escaped + ')', 'ig');
+return safeSentence.replace(re, '<span class="example-highlight">$1</span>');
+} catch (e) {
+return safeSentence;
+}
+}
+
+function applyWordSizeClass(node, text) {
+if (!node) return;
+var len = String(text || '').length;
+node.classList.remove('word-md', 'word-lg');
+if (len > 14) node.classList.add('word-lg');
+else if (len >= 10) node.classList.add('word-md');
+}
+
+var toastTimer = null;
+function showToast(msg, type) {
+var b = el('toastBanner');
+var m = el('toastMsg');
+if (!b || !m) return;
+m.textContent = msg;
+if (type === 'speed') b.style.background = 'linear-gradient(90deg, #f97316 0%, #7c3aed 100%)';
+else if (type === 'wrong') b.style.background = 'linear-gradient(90deg, #ef4444 0%, #b91c1c 100%)';
+else if (type === 'ok') b.style.background = 'linear-gradient(90deg, #10b981 0%, #059669 100%)';
+else b.style.background = 'linear-gradient(90deg, #7c3aed 0%, #5b4be0 100%)';
+b.classList.remove('is-open');
+void b.offsetWidth;
+b.classList.add('is-open');
+if (toastTimer) clearTimeout(toastTimer);
+toastTimer = setTimeout(function() { b.classList.remove('is-open'); }, 2000);
+}
+
+function updateHeader() {
+if (el('deckNameLabel')) el('deckNameLabel').textContent = state.deckName;
+var disp = Math.min(ROUND_LIMIT, state.roundAttempts + 1);
+if (el('deckCounterLabel')) el('deckCounterLabel').textContent = disp + '/' + ROUND_LIMIT;
+if (el('deckProgressBar')) el('deckProgressBar').style.width = Math.max(3, Math.min(100, (state.roundAttempts / ROUND_LIMIT) * 100)) + '%';
+var lc = el('livesContainer');
+if (lc) {
+var heartsHtml = '';
+for (var i = 0; i < MAX_LIVES; i++) heartsHtml += '<span>' + (i < state.lives ? '❤️' : '🤍') + '</span>';
+lc.innerHTML = heartsHtml;
+}
+var badge = el('libraryBadgeCount');
+if (badge) {
+var totalSaved = getTotalKnownWordsCount();
+badge.textContent = String(totalSaved);
+badge.classList.toggle('hidden', totalSaved === 0);
+}
+}
+
+function stopCountdown() {
+if (state.countdownTimer) {
+clearInterval(state.countdownTimer);
+state.countdownTimer = null;
+}
+}
+
+function startCountdown() {
+stopCountdown();
+state.attemptStartTime = Date.now();
+var ct = el('countdownText');
+var cb = el('countdownBar');
+if (!state.timed) {
+if (ct) ct.textContent = '∞';
+if (cb) cb.style.width = '100%';
+return;
+}
+state.remainingSec = COUNTDOWN_SEC;
+if (ct) ct.textContent = '3.0s';
+if (cb) cb.style.width = '100%';
+state.countdownTimer = setInterval(function() {
+state.remainingSec = Math.max(0, state.remainingSec - 0.1);
+if (ct) ct.textContent = state.remainingSec.toFixed(1) + 's';
+if (cb) cb.style.width = ((state.remainingSec / COUNTDOWN_SEC) * 100) + '%';
+if (state.remainingSec <= 0) {
+stopCountdown();
+handleTimeout();
+}
+}, 100);
+}
+
+function getCurrentCard() {
+if (state.mode === 'imagematch' && state.imgTarget) return state.imgTarget;
+return state.deck[state.index % state.deck.length] || DEFAULT_WORDS[0];
+}
+
+function onFirstGesture() {
+if (state.firstGestureDone) return;
+state.firstGestureDone = true;
+SoundEngine.unlock();
+if (state.mode !== 'wordguess') SpeechEngine.speak(getCurrentCard().word, false);
+}
+document.addEventListener('pointerdown', onFirstGesture, { once: true, passive: true });
+document.addEventListener('touchstart', onFirstGesture, { once: true, passive: true });
+
+function handleTimeout() {
+if (state.locked) return;
+state.timeoutCount += 1;
+if (state.timeoutCount % 3 === 0) {
+SoundEngine.playSpeedUp();
+showToast('⚡ Hızlan! Ritim yakala, zaman akıyor! 🔥', 'speed');
+} else {
+SoundEngine.playWrong();
+showToast('⏱️ Süre doldu!', 'wrong');
+}
+recordAttempt(getCurrentCard(), 'timeout');
+}
+
+// =====================================================================
+// 10. ROUND PROGRESSION, SUMMARY & GAME OVER
+// =====================================================================
+function openSummaryModal() {
+var correctCount = state.roundHistory.filter(function(r) { return r.correct; }).length;
+var wrongCount = state.roundHistory.length - correctCount;
+var totalTime = state.roundHistory.reduce(function(acc, r) { return acc + (r.timeMs || 1000); }, 0);
+var avg = state.roundHistory.length ? ((totalTime / state.roundHistory.length) / 1000).toFixed(1) : '0.0';
+
+el('summaryTotalScore').textContent = String(state.score);
+el('summaryCorrectWrong').innerHTML = '<span class="text-emerald-600">' + correctCount + '</span> / <span class="text-rose-500">' + wrongCount + '</span>';
+el('summaryAvgSpeed').textContent = avg + ' sn';
+el('btnSummaryWatchReward').classList.toggle('hidden', !(isRewardEnabled() && getParsedRewards().valid.length > 0));
+
+var list = el('summaryList');
+list.innerHTML = '';
+state.roundHistory.forEach(function(item) {
+var row = document.createElement('div');
+row.className = 'rounded-2xl px-3 py-2 flex items-center gap-2.5 border ' + (item.correct ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200');
+row.innerHTML = '<span class="text-lg font-black ' + (item.correct ? 'text-emerald-600' : 'text-rose-500') + '">' + (item.correct ? '✓' : '✕') + '</span>'
++ '<div class="flex-1 min-w-0">'
++ '<p class="text-sm font-black text-[#1e1b4b] truncate">' + escapeHtml(item.word) + '</p>'
++ '<p class="text-xs font-bold text-[#64748b] truncate">' + escapeHtml(item.meaning) + '</p>'
++ '</div>';
+var sp = document.createElement('button');
+sp.type = 'button';
+sp.className = 'w-8 h-8 rounded-lg bg-white text-[#6c2bd9] text-xs font-bold shadow-sm cursor-pointer shrink-0';
+sp.textContent = '🔊';
+sp.addEventListener('click', function() { SpeechEngine.speak(item.word, false); });
+row.appendChild(sp);
+list.appendChild(row);
+});
+openModal('summaryModal');
+}
+
+function recordAttempt(card, status) {
+if (!card) return;
+var isOk = status === 'correct';
+var timeMs = Math.max(200, Date.now() - state.attemptStartTime);
+state.roundAttempts += 1;
+state.roundHistory.push({
+word: card.word,
+meaning: card.meaning,
+correct: isOk,
+timeMs: timeMs
+});
+
+if (isOk) {
+state.score += 10;
+state.streak += 1;
+state.lives = MAX_LIVES;
+recordKnownWord(card);
+} else {
+state.streak = 0;
+state.lives = Math.max(0, state.lives - 1);
+}
+updateHeader();
+
+if (state.lives <= 0) {
+stopCountdown();
+SoundEngine.playLose();
+el('gameOverSub').textContent = '5 kez üst üste hata yaptın. Puanın: ' + state.score;
+openModal('gameOverModal');
+return;
+}
+if (state.roundAttempts >= ROUND_LIMIT) {
+stopCountdown();
+if (isRewardEnabled() && getParsedRewards().valid.length > 0) openModal('rewardPopupOverlay');
+else openSummaryModal();
+return;
+}
+advanceCard();
+}
+
+function advanceCard() {
+state.locked = false;
+state.index = (state.index + 1) % state.deck.length;
+if (state.mode === 'flashcards') renderFlashcard();
+else if (state.mode === 'quiz') renderQuiz();
+else if (state.mode === 'wordguess') renderWordGuess();
+else if (state.mode === 'imagematch') renderImageMatch();
+}
+
+function setMode(mode) {
+stopCountdown();
+SpeechEngine.stopAll();
+closeShufflePopover();
+state.mode = mode;
+state.roundAttempts = 0;
+state.roundHistory = [];
+state.score = 0;
+state.streak = 0;
+state.lives = MAX_LIVES;
+state.timeoutCount = 0;
+state.locked = false;
+state.index = 0;
+if (mode === 'imagematch') {
+state.imgQueue = shuffle(state.deck.slice());
+state.imgIdx = 0;
+}
+el('viewFlashcards').classList.toggle('hidden', mode !== 'flashcards');
+el('viewQuiz').classList.toggle('hidden', mode !== 'quiz');
+el('viewWordGuess').classList.toggle('hidden', mode !== 'wordguess');
+el('viewImageMatch').classList.toggle('hidden', mode !== 'imagematch');
+updateHeader();
+if (mode === 'flashcards') renderFlashcard();
+else if (mode === 'quiz') renderQuiz();
+else if (mode === 'wordguess') renderWordGuess();
+else if (mode === 'imagematch') renderImageMatch();
+}
+
+// =====================================================================
+// 11. MODE 1: FLASHCARDS (SWIPE + 3D FLIP)
+// =====================================================================
+function renderFlashcard() {
+var c = state.deck[state.index % state.deck.length] || DEFAULT_WORDS[0];
+state.flipped = false;
+var flipper = el('cardFlipper');
+if (flipper) flipper.classList.remove('is-flipped');
+var wrap = el('cardSwipeWrap');
+if (wrap) {
+wrap.style.transition = 'none';
+wrap.style.transform = 'translateX(0) rotate(0)';
+wrap.style.opacity = '1';
+}
+el('cardTypeBadgeFront').textContent = (c.category || 'WORD').toUpperCase();
+el('cardTypeBadgeBack').textContent = (c.category || 'WORD').toUpperCase();
+var svgHtml = getCardSvg(c);
+el('cardVisualFront').innerHTML = svgHtml;
+el('cardVisualBack').innerHTML = svgHtml;
+
+var frontText = el('cardFrontText');
+frontText.textContent = c.word;
+applyWordSizeClass(frontText, c.word);
+el('cardBackText').textContent = c.meaning;
+el('cardBackEnglishWord').textContent = c.word;
+el('cardHintText').textContent = c.hint || '';
+el('cardExampleText').innerHTML = formatExampleHtml(c.example || '', c.word);
+startCountdown();
+if (state.firstGestureDone) SpeechEngine.speak(c.word, false);
+}
+
+function triggerCardSwipe(dir) {
+if (state.locked || state.mode !== 'flashcards') return;
+state.locked = true;
+stopCountdown();
+var c = state.deck[state.index % state.deck.length];
+var wrap = el('cardSwipeWrap');
+var isRight = dir === 'right';
+if (isRight) SoundEngine.playSuccess();
+else SoundEngine.playWrong();
+if (wrap) {
+wrap.style.transition = 'transform 0.28s ease, opacity 0.24s ease';
+wrap.style.transform = 'translateX(' + (isRight ? '120%' : '-120%') + ') rotate(' + (isRight ? '14deg' : '-14deg') + ')';
+wrap.style.opacity = '0';
+}
+setTimeout(function() { recordAttempt(c, isRight ? 'correct' : 'wrong'); }, 260);
+}
+
+// Tinder Drag / Tap-to-Flip Gesture
+(function setupSwipe() {
+var stage = el('flashcardStage');
+var wrap = el('cardSwipeWrap');
+var lg = el('left-glow');
+var rg = el('right-glow');
+if (!stage || !wrap) return;
+var startX = 0;
+var startY = 0;
+var dx = 0;
+var dragging = false;
+
+stage.addEventListener('pointerdown', function(e) {
+if (state.locked || e.target.closest('button') || e.target.closest('#cardExampleBox')) return;
+dragging = true;
+startX = e.clientX;
+startY = e.clientY;
+dx = 0;
+wrap.style.transition = 'none';
+});
+window.addEventListener('pointermove', function(e) {
+if (!dragging) return;
+dx = e.clientX - startX;
+var dy = e.clientY - startY;
+if (Math.abs(dx) > Math.abs(dy)) {
+wrap.style.transform = 'translateX(' + dx + 'px) rotate(' + (dx * 0.04) + 'deg)';
+if (rg) rg.style.opacity = dx > 20 ? String(Math.min(1, dx / 120)) : '0';
+if (lg) lg.style.opacity = dx < -20 ? String(Math.min(1, -dx / 120)) : '0';
+}
+});
+window.addEventListener('pointerup', function() {
+if (!dragging) return;
+dragging = false;
+if (rg) rg.style.opacity = '0';
+if (lg) lg.style.opacity = '0';
+if (Math.abs(dx) > 90) {
+triggerCardSwipe(dx > 0 ? 'right' : 'left');
+} else if (Math.abs(dx) < 12) {
+wrap.style.transform = 'translateX(0) rotate(0)';
+state.flipped = !state.flipped;
+el('cardFlipper').classList.toggle('is-flipped', state.flipped);
+SoundEngine.playFlip();
+} else {
+wrap.style.transition = 'transform 0.2s ease';
+wrap.style.transform = 'translateX(0) rotate(0)';
+}
+dx = 0;
+});
+})();
+
+// =====================================================================
+// 12. MODE 2: 3'LÜ TAHMİN
+// =====================================================================
+function renderQuiz() {
+var c = state.deck[state.index % state.deck.length] || DEFAULT_WORDS[0];
+el('quizTypeBadge').textContent = (c.category || 'WORD').toUpperCase();
+el('quizVisual').innerHTML = getCardSvg(c);
+el('quizWordPrompt').textContent = c.word;
+applyWordSizeClass(el('quizWordPrompt'), c.word);
+el('quizStreakBadge').textContent = '🔥 ' + state.streak;
+el('quizScoreBadge').textContent = '✓ ' + state.roundHistory.filter(function(r) { return r.correct; }).length;
+
+var distractors = shuffle(state.deck.filter(function(x) { return x.word !== c.word; })).slice(0, 2);
+var options = shuffle([c].concat(distractors));
+var container = el('quizOptionsContainer');
+container.innerHTML = '';
+
+options.forEach(function(opt) {
+var btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'w-full py-3.5 px-4 rounded-2xl bg-white border-2 border-[#eae2ff] shadow-sm text-[16px] font-extrabold text-[#1e1b4b] active:scale-[0.98] transition-all cursor-pointer';
+btn.textContent = opt.meaning;
+btn.addEventListener('click', function() {
+if (state.locked) return;
+state.locked = true;
+stopCountdown();
+var ok = opt.word === c.word;
+if (ok) {
+SoundEngine.playSuccess();
+btn.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-700');
+} else {
+SoundEngine.playWrong();
+btn.classList.add('bg-rose-50', 'border-rose-500', 'text-rose-700');
+Array.prototype.slice.call(container.children).forEach(function(child) {
+if (child.textContent === c.meaning) child.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-700');
+});
+}
+setTimeout(function() { recordAttempt(c, ok ? 'correct' : 'wrong'); }, 580);
+});
+container.appendChild(btn);
+});
+
+startCountdown();
+if (state.firstGestureDone) SpeechEngine.speak(c.word, false);
+}
+
+// =====================================================================
+// 13. MODE 3: KELİME TAHMİN (WORD GUESS)
+// =====================================================================
+function getGuessTarget(card) {
+if (!card) return 'SOFA';
+var raw = card.typeWord || String(card.word || '').split('/')[0].replace(/\(.*?\)/g, '');
+return String(raw).toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim() || 'WORD';
+}
+
+function buildKeyboard() {
+var kb = el('wgKeyboard');
+if (!kb) return;
+kb.innerHTML = '';
+var rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+rows.forEach(function(rowStr, rIdx) {
+var rowEl = document.createElement('div');
+rowEl.className = 'flex items-center justify-center gap-[5px] ' + (rIdx === 1 ? 'px-3' : (rIdx === 2 ? 'px-7' : ''));
+rowStr.split('').forEach(function(ch) {
+var key = document.createElement('button');
+key.type = 'button';
+key.className = 'kb-key flex-1';
+key.dataset.letter = ch;
+key.textContent = ch;
+key.addEventListener('click', function() {
+SoundEngine.playKeyTap();
+handleGuessLetter(ch);
+});
+rowEl.appendChild(key);
+});
+kb.appendChild(rowEl);
+});
+}
+
+function updateWordBoxes(target) {
+var box = el('wgBoxesContainer');
+if (!box) return;
+box.innerHTML = '';
+var cleanLen = target.replace(/ /g, '').length;
+var w = cleanLen <= 5 ? 46 : (cleanLen <= 8 ? 38 : 31);
+var h = cleanLen <= 5 ? 54 : (cleanLen <= 8 ? 46 : 40);
+var fs = cleanLen <= 5 ? 25 : (cleanLen <= 8 ? 20 : 17);
+box.style.setProperty('--tile-w', w + 'px');
+box.style.setProperty('--tile-h', h + 'px');
+box.style.setProperty('--tile-fs', fs + 'px');
+box.style.setProperty('--tile-gap', (cleanLen <= 8 ? 6 : 4) + 'px');
+
+target.split(' ').forEach(function(wordPart) {
+var group = document.createElement('div');
+group.className = 'word-group';
+wordPart.split('').forEach(function(ch) {
+var tile = document.createElement('div');
+var shown = state.wgRevealed.indexOf(ch) !== -1;
+tile.className = 'letter-box' + (shown ? ' revealed' : '');
+tile.textContent = shown ? ch : '';
+group.appendChild(tile);
+});
+box.appendChild(group);
+});
+}
+
+function renderWordGuess() {
+var c = state.deck[state.index % state.deck.length] || DEFAULT_WORDS[0];
+el('wgTypeBadge').textContent = (c.category || 'WORD').toUpperCase();
+el('wgIconBox').innerHTML = getCardSvg(c);
+el('wgTurkishClue').textContent = c.meaning;
+el('wgHintText').textContent = c.hint || '';
+el('wgScoreBadge').textContent = '✓ ' + state.roundHistory.filter(function(r) { return r.correct; }).length;
+state.wgRevealed = [];
+state.wgUsedKeys = {};
+el('wgKeyboard').querySelectorAll('.kb-key').forEach(function(k) { k.classList.remove('key-right', 'key-wrong'); });
+updateWordBoxes(getGuessTarget(c));
+startCountdown();
+}
+
+function handleGuessLetter(ch) {
+if (state.locked || state.mode !== 'wordguess' || state.wgUsedKeys[ch]) return;
+state.wgUsedKeys[ch] = true;
+var c = state.deck[state.index % state.deck.length];
+var target = getGuessTarget(c);
+var keyBtn = el('wgKeyboard').querySelector('[data-letter="' + ch + '"]');
+if (target.indexOf(ch) !== -1) {
+SoundEngine.playCorrectLetter();
+state.wgRevealed.push(ch);
+if (keyBtn) keyBtn.classList.add('key-right');
+updateWordBoxes(target);
+var needed = target.replace(/[^A-Z]/g, '').split('');
+if (needed.every(function(l) { return state.wgRevealed.indexOf(l) !== -1; })) {
+state.locked = true;
+stopCountdown();
+SoundEngine.playSuccess();
+SpeechEngine.speak(c.word, false);
+setTimeout(function() { recordAttempt(c, 'correct'); }, 580);
+}
+} else {
+SoundEngine.playWrong();
+if (keyBtn) keyBtn.classList.add('key-wrong');
+}
+}
+
+// =====================================================================
+// 14. MODE 4: 2x2 GÖRSEL EŞLEŞTİRME
+// =====================================================================
+function renderImageMatch() {
+if (!state.imgQueue.length) state.imgQueue = shuffle(state.deck.slice());
+var target = state.imgQueue[state.imgIdx % state.imgQueue.length];
+state.imgIdx += 1;
+state.imgTarget = target;
+
+el('imgWordPrompt').textContent = target.word;
+el('imgHintText').textContent = target.hint || 'Doğru görseli seç';
+el('imgStreakBadge').textContent = '🔥 ' + state.streak;
+el('imgScoreBadge').textContent = '✓ ' + state.roundHistory.filter(function(r) { return r.correct; }).length;
+
+var distractors = shuffle(state.deck.filter(function(x) { return x.word !== target.word; })).slice(0, 3);
+var tilesData = shuffle([target].concat(distractors));
+var grid = el('imgGrid');
+grid.innerHTML = '';
+
+tilesData.forEach(function(opt) {
+var tile = document.createElement('button');
+tile.type = 'button';
+tile.className = 'img-tile';
+tile.dataset.word = opt.word;
+
+var svgLayer = document.createElement('div');
+svgLayer.className = 'img-tile-svg';
+svgLayer.innerHTML = getCardSvg(opt);
+tile.appendChild(svgLayer);
+
+var imgEl = document.createElement('img');
+imgEl.className = 'img-tile-photo';
+imgEl.alt = opt.word;
+tile.appendChild(imgEl);
+
+ImageMatchPipeline.requestImage(opt, function(dataUrl, wordName) {
+if (imgEl && tile.isConnected && tile.dataset.word === wordName) {
+imgEl.onload = function() { imgEl.classList.add('loaded'); };
+imgEl.onerror = function() { imgEl.classList.remove('loaded'); };
+imgEl.src = dataUrl;
+}
+});
+
+tile.addEventListener('click', function() {
+if (state.locked) return;
+state.locked = true;
+stopCountdown();
+var ok = opt.word === target.word;
+
+grid.querySelectorAll('.img-tile').forEach(function(t) {
+var cap = document.createElement('span');
+cap.className = 'tile-caption';
+cap.textContent = t.dataset.word;
+t.appendChild(cap);
+});
+
+if (ok) {
+SoundEngine.playSuccess();
+tile.classList.add('neon-green');
+var b = document.createElement('span');
+b.className = 'tile-badge bg-emerald-500';
+b.textContent = '✓';
+tile.appendChild(b);
+setTimeout(function() { recordAttempt(target, 'correct'); }, 800);
+} else {
+SoundEngine.playWrong();
+tile.classList.add('neon-red');
+var wb = document.createElement('span');
+wb.className = 'tile-badge bg-rose-500';
+wb.textContent = '✕';
+tile.appendChild(wb);
+var rightTile = Array.prototype.slice.call(grid.querySelectorAll('.img-tile')).find(function(t) { return t.dataset.word === target.word; });
+if (rightTile) {
+rightTile.classList.add('neon-green');
+var rb = document.createElement('span');
+rb.className = 'tile-badge bg-emerald-500';
+rb.textContent = '✓';
+rightTile.appendChild(rb);
+}
+setTimeout(function() { recordAttempt(target, 'wrong'); }, 1100);
+}
+});
+grid.appendChild(tile);
+});
+
+startCountdown();
+if (state.firstGestureDone) SpeechEngine.speak(target.word, false);
+}
+
+// =====================================================================
+// 15. PERSISTENT TOPIC-GROUPED LIBRARY MODAL
+// =====================================================================
+var TOPIC_COLORS = ['#7c3aed', '#ec4899', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#14b8a6'];
+
+function getRankInfo(total) {
+if (total >= 120) return { emoji: '👑', title: 'Efsane', next: 120, pct: 100 };
+if (total >= 60) return { emoji: '⭐', title: 'Usta', next: 120, pct: ((total - 60) / 60) * 100 };
+if (total >= 20) return { emoji: '🚀', title: 'Kaşif', next: 60, pct: ((total - 20) / 40) * 100 };
+return { emoji: '🌱', title: 'Başlangıç', next: 20, pct: (total / 20) * 100 };
+}
+
+function renderLibrary() {
+var topicKeys = Object.keys(state.knownLibrary).filter(function(tk) {
+return state.knownLibrary[tk] && Object.keys(state.knownLibrary[tk]).length > 0;
+});
+var total = getTotalKnownWordsCount();
+var rank = getRankInfo(total);
+el('libRankEmoji').textContent = rank.emoji;
+el('libRankTitle').textContent = rank.title;
+el('libTotalWordsBig').textContent = total + ' kelime kayıtlı';
+el('libTopicCountLabel').textContent = topicKeys.length + ' konu';
+el('libNextRankHint').textContent = total >= 120 ? 'MAX' : (total + '/' + rank.next);
+el('libRankBar').style.width = Math.max(4, Math.min(100, rank.pct)) + '%';
+
+var chipsBox = el('libraryTopicChips');
+var panelsBox = el('libraryTopicPanels');
+var toggleAllBtn = el('btnLibToggleAll');
+var clearAllBtn = el('btnLibClearAll');
+chipsBox.innerHTML = '';
+panelsBox.innerHTML = '';
+
+if (!topicKeys.length) {
+toggleAllBtn.classList.add('hidden');
+clearAllBtn.classList.add('hidden');
+panelsBox.innerHTML = '<div class="rounded-3xl bg-white border border-[#eae2ff] p-6 text-center flex flex-col items-center gap-2 shadow-sm my-auto">'
++ '<span class="text-4xl">📚</span>'
++ '<p class="text-[16px] font-black text-[#1e1b4b]">Henüz kayıtlı kelime yok</p>'
++ '<p class="text-xs font-bold text-[#64748b] leading-relaxed">Herhangi bir oyunda doğru bildiğin kelimeler otomatik olarak konusuyla burada birikir.</p>'
++ '</div>';
+return;
+}
+
+if (!topicKeys.some(function(k) { return !!state.libExpandedTopics[k]; })) {
+state.libExpandedTopics[topicKeys[0]] = true;
+}
+
+toggleAllBtn.classList.toggle('hidden', topicKeys.length < 2);
+var allOpen = topicKeys.every(function(k) { return !!state.libExpandedTopics[k]; });
+toggleAllBtn.textContent = allOpen ? 'Tümünü Kapat' : 'Tümünü Aç';
+
+clearAllBtn.classList.remove('hidden');
+clearAllBtn.textContent = state.libConfirmClearAll ? 'Emin misin? Tekrar dokun' : 'Tüm Kayıtları Temizle';
+
+topicKeys.forEach(function(tk, idx) {
+var wordsMap = state.knownLibrary[tk];
+var wordKeys = Object.keys(wordsMap).sort(function(a, b) {
+return (wordsMap[b].masteredAt || 0) - (wordsMap[a].masteredAt || 0);
+});
+var dotColor = TOPIC_COLORS[idx % TOPIC_COLORS.length];
+var isExpanded = !!state.libExpandedTopics[tk];
+
+var chip = document.createElement('button');
+chip.type = 'button';
+chip.className = 'lib-topic-chip' + (isExpanded ? ' is-expanded' : '');
+chip.innerHTML = '<span class="lib-chip-dot" style="background:' + (isExpanded ? '#fde68a' : dotColor) + ';"></span>'
++ '<span class="truncate max-w-[116px]">' + escapeHtml(tk) + '</span>'
++ '<span class="lib-chip-count">' + wordKeys.length + '</span>'
++ '<span>' + (isExpanded ? '▾' : '▸') + '</span>';
+chip.addEventListener('click', function() {
+state.libExpandedTopics[tk] = !state.libExpandedTopics[tk];
+renderLibrary();
+});
+chipsBox.appendChild(chip);
+
+if (!isExpanded) return;
+
+var panel = document.createElement('div');
+panel.className = 'lib-panel-card';
+var pHead = document.createElement('div');
+pHead.className = 'px-3.5 py-2.5 bg-[#f8f6ff] border-b border-[#ede9fe] flex items-center justify-between gap-2';
+pHead.innerHTML = '<div class="flex items-center gap-2 min-w-0">'
++ '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:' + dotColor + ';"></span>'
++ '<span class="text-[13px] font-black text-[#1e1b4b] truncate">' + escapeHtml(tk) + '</span>'
++ '<span class="px-2 py-0.5 rounded-full bg-[#ede9fe] text-[#6c2bd9] text-[10px] font-black">' + wordKeys.length + '</span>'
++ '</div>';
+panel.appendChild(pHead);
+
+var wrap = document.createElement('div');
+wordKeys.forEach(function(wk) {
+var item = wordsMap[wk];
+var row = document.createElement('div');
+row.className = 'lib-word-row';
+row.innerHTML = '<div class="lib-svg-mini">' + getCardSvg(item) + '</div>'
++ '<div class="flex-1 min-w-0">'
++ '<p class="text-[14px] font-black text-[#1e1b4b] truncate leading-tight">' + escapeHtml(item.word) + '</p>'
++ '<p class="text-[12px] font-bold text-[#64748b] truncate leading-tight mt-0.5">' + escapeHtml(item.meaning) + '</p>'
++ '</div>';
+
+var actions = document.createElement('div');
+actions.className = 'flex items-center gap-1.5 shrink-0';
+
+var sp = document.createElement('button');
+sp.type = 'button';
+sp.className = 'w-8 h-8 rounded-xl bg-[#f3eeff] text-[#6c2bd9] text-xs font-bold flex items-center justify-center cursor-pointer';
+sp.textContent = '🔊';
+sp.addEventListener('click', function() { SpeechEngine.speak(item.word, false); });
+
+var rm = document.createElement('button');
+rm.type = 'button';
+rm.className = 'w-7 h-7 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-500 text-xs font-black flex items-center justify-center cursor-pointer';
+rm.textContent = '×';
+rm.addEventListener('click', function() {
+delete state.knownLibrary[tk][wk];
+if (Object.keys(state.knownLibrary[tk]).length === 0) delete state.knownLibrary[tk];
+saveKnownLibrary();
+updateHeader();
+renderLibrary();
+});
+
+actions.appendChild(sp);
+actions.appendChild(rm);
+row.appendChild(actions);
+wrap.appendChild(row);
+});
+panel.appendChild(wrap);
+panelsBox.appendChild(panel);
+});
+}
+
+// =====================================================================
+// 16. AI CARD GENERATOR & SHUFFLE POPOVER
+// =====================================================================
+async function generateCustomDeck(topic, excludeCurrent) {
+var apiKey = safeGetLS(LS_API_KEY).trim();
+if (!apiKey) {
+openModal('settingsModal');
+el('apiSectionBody').classList.remove('hidden');
+el('inputGeminiKey').focus();
+showToast('🔑 AI üretimi için Gemini API anahtarını gir.', 'wrong');
+return false;
+}
+var t = (topic || state.deckName || 'Everyday English').trim();
+var diff = (el('aiDifficultySelect') && el('aiDifficultySelect').value) || 'B1-B2';
+var excludeList = excludeCurrent ? state.deck.map(function(c) { return c.word; }).join(', ') : '';
+
+var prompt = 'Generate exactly 30 unique English-Turkish vocabulary flashcards about "' + t + '" at CEFR level ' + diff + '. '
++ (excludeList ? 'DO NOT include: ' + excludeList + '. ' : '')
++ 'Return ONLY a JSON array of 30 objects with keys: word, typeWord (uppercase A-Z and spaces), meaning (Turkish), category (uppercase), hint (Turkish clue), example (natural English sentence using word), iconCategory (one of: food,travel,work,tech,nature,sport,health,clothes,city,music,study,finance,emotion,time,animal,tools,home,abstract), imagePrompt (short bright studio photo prompt, no text), svgMarkup (vibrant inline SVG <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">...</svg>). No markdown fences.';
+
+el('aiLoadingBox').classList.remove('hidden');
+var models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+for (var m = 0; m < models.length; m++) {
+try {
+var resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[m] + ':generateContent?key=' + encodeURIComponent(apiKey), {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+contents: [{ parts: [{ text: prompt }] }],
+generationConfig: { responseMimeType: 'application/json' }
+})
+});
+if (!resp.ok) continue;
+var data = await resp.json();
+var rawText = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+if (!rawText) continue;
+var arr = JSON.parse(String(rawText).replace(/```json|```/g, '').trim());
+if (Array.isArray(arr) && arr.length >= 5) {
+state.deckName = t;
+state.deck = arr.slice(0, 30).map(function(item, i) {
+var w = String(item.word || '').trim();
+var tw = String(item.typeWord || w.split('/')[0]).toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
+return {
+id: 'ai_' + Date.now() + '_' + i,
+word: w,
+typeWord: tw || 'WORD',
+meaning: String(item.meaning || '').trim(),
+category: String(item.category || t).toUpperCase().slice(0, 14),
+hint: String(item.hint || '').trim(),
+example: String(item.example || ('We use ' + w + ' often.')).trim(),
+iconCategory: String(item.iconCategory || 'abstract').toLowerCase(),
+imagePrompt: String(item.imagePrompt || '').trim(),
+svgMarkup: sanitizeSvgMarkup(item.svgMarkup || ''),
+topic: t
+};
+}).filter(function(x) { return x.word && x.meaning; });
+
+el('aiLoadingBox').classList.add('hidden');
+closeModal('settingsModal');
+SoundEngine.playSuccess();
+setMode(state.mode);
+ImageMatchPipeline.prefetch(state.deck);
+showToast('✨ AI ile ' + state.deck.length + ' yeni kart üretildi!', 'ok');
+return true;
+}
+} catch (e) {}
+}
+el('aiLoadingBox').classList.add('hidden');
+SoundEngine.playWrong();
+showToast('⚠️ AI üretimi başarısız oldu.', 'wrong');
+return false;
+}
+
+function closeShufflePopover() { el('shufflePopover').classList.remove('is-open'); }
+function openShufflePopover(anchorBtn) {
+var pop = el('shufflePopover');
+if (!anchorBtn || !pop) return;
+var wasOpen = pop.classList.contains('is-open');
+closeShufflePopover();
+if (wasOpen) return;
+var rect = anchorBtn.getBoundingClientRect();
+pop.style.top = Math.min(window.innerHeight - 150, rect.bottom + 8) + 'px';
+pop.style.left = Math.max(12, Math.min(window.innerWidth - 256, rect.right - 244)) + 'px';
+pop.classList.add('is-open');
+}
+
+// =====================================================================
+// 17. REWARD SYSTEM UI & PLAYER
+// =====================================================================
+function isRewardEnabled() { return safeGetLS(LS_REWARD_ENABLED) === 'true'; }
+function getParsedRewards() { return parseRewardEntries(safeGetLS(LS_REWARD_LINKS)); }
+
+function updateApiSettingsUI() {
+var key = safeGetLS(LS_API_KEY).trim();
+var aiImgOn = safeGetLS(LS_AI_IMAGES) !== 'false';
+el('inputGeminiKey').value = key;
+el('apiStatusDot').className = 'w-2.5 h-2.5 rounded-full ' + (key ? 'bg-emerald-500' : 'bg-slate-300');
+el('apiReadyLabel').textContent = key ? 'Durum: Hazır' : 'Durum: Anahtar Girilmedi';
+var tBtn = el('btnToggleAiImages');
+if (tBtn) {
+tBtn.textContent = aiImgOn ? 'Açık' : 'Kapalı';
+tBtn.className = aiImgOn
+? 'px-3 py-1 rounded-full text-[11px] font-black border transition-all active:scale-95 cursor-pointer bg-[#6c2bd9] border-[#5b21b6] text-white'
+: 'px-3 py-1 rounded-full text-[11px] font-black border transition-all active:scale-95 cursor-pointer bg-slate-100 border-slate-200 text-slate-500';
+}
+ImageMatchPipeline.countCached().then(function(cnt) {
+var lbl = el('aiImageCacheCount');
+if (lbl) lbl.textContent = 'Önbellek: ' + cnt + ' görsel';
+});
+}
+
+function updateRewardSettingsUI() {
+var onFlag = isRewardEnabled();
+var raw = safeGetLS(LS_REWARD_LINKS);
+el('textareaRewardLinks').value = raw;
+var parsed = parseRewardEntries(raw);
+el('rewardSavedInfo').textContent = parsed.valid.length + ' geçerli video algılandı';
+el('rewardCountBadge').textContent = parsed.valid.length + ' video';
+el('rewardCountBadge').classList.toggle('hidden', !onFlag || parsed.valid.length === 0);
+el('rewardShareWarning').classList.toggle('hidden', !parsed.hasShareWarning);
+el('rewardToggleLabel').textContent = onFlag ? 'Açık' : 'Kapalı';
+el('btnToggleReward').className = onFlag
+? 'px-3 py-1.5 rounded-full text-xs font-black border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 bg-gradient-to-r from-[#7c3aed] to-[#5b4be0] border-[#6c2bd9] text-white shadow-sm shrink-0'
+: 'px-3 py-1.5 rounded-full text-xs font-black border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 bg-slate-100 border-slate-200 text-slate-500 shrink-0';
+el('rewardEditorBody').classList.toggle('hidden', !onFlag);
+}
+
+function closeRewardPlayer(showSummaryAfter) {
+var vid = el('rewardVideo');
+var ifr = el('rewardIframe');
+try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
+if (vid) {
+try { vid.pause(); vid.currentTime = 0; } catch (e) {}
+vid.removeAttribute('src');
+try { vid.load(); } catch (e) {}
+vid.classList.add('hidden');
+}
+if (ifr) {
+ifr.src = 'about:blank';
+ifr.classList.add('hidden');
+}
+el('rewardBottomBar').classList.add('hidden');
+el('rewardPlayerOverlay').classList.remove('is-open');
+if (showSummaryAfter) openSummaryModal();
+}
+
+function playRandomRewardVideo() {
+var parsed = getParsedRewards();
+if (!parsed.valid.length) { showToast('🎁 Geçerli ödül videosu bulunamadı', 'wrong'); return; }
+var idx = Math.floor(Math.random() * parsed.valid.length);
+if (parsed.valid.length > 1 && idx === state.lastRewardIdx) idx = (idx + 1) % parsed.valid.length;
+state.lastRewardIdx = idx;
+var item = parsed.valid[idx];
+
+closeModal('rewardPopupOverlay');
+closeModal('summaryModal');
+
+var ov = el('rewardPlayerOverlay');
+var vid = el('rewardVideo');
+var ifr = el('rewardIframe');
+var bar = el('rewardBottomBar');
+var extLink = el('rewardExternalLink');
+var extLabel = el('rewardExternalLabel');
+
+if (item.type === 'video') {
+ifr.src = 'about:blank';
+ifr.classList.add('hidden');
+bar.classList.add('hidden');
+vid.classList.remove('hidden');
+ov.classList.add('is-open');
+vid.muted = false;
+vid.volume = 1;
+vid.src = item.embedUrl;
+try { var p = vid.play(); if (p && p.catch) p.catch(function() {}); } catch (e) {}
+try {
+if (typeof vid.webkitEnterFullscreen === 'function') vid.webkitEnterFullscreen();
+else if (typeof vid.requestFullscreen === 'function') vid.requestFullscreen();
+} catch (e) {}
+return;
+}
+vid.classList.add('hidden');
+vid.removeAttribute('src');
+ifr.classList.remove('hidden');
+ov.classList.add('is-open');
+ifr.src = item.embedUrl;
+extLink.href = item.originalUrl || item.embedUrl;
+extLabel.textContent = item.type === 'youtube' ? "YouTube'da Aç" : "Instagram'da Aç";
+bar.classList.remove('hidden');
+}
+
+// =====================================================================
+// 18. EVENT BINDINGS
+// =====================================================================
+document.querySelectorAll('.shuffle-btn').forEach(function(btn) {
+btn.addEventListener('click', function(e) { e.stopPropagation(); openShufflePopover(btn); });
+});
+document.addEventListener('click', function(e) {
+if (!e.target.closest('#shufflePopover') && !e.target.closest('.shuffle-btn') && !e.target.closest('#btnWgShuffleAction')) {
+closeShufflePopover();
+}
+});
+on('btnPopShuffleDeck', 'click', function() {
+closeShufflePopover();
+SoundEngine.playFlip();
+state.deck = shuffle(state.deck);
+state.index = 0;
+state.imgQueue = shuffle(state.deck.slice());
+state.imgIdx = 0;
+showToast('🔀 Deste karıştırıldı!', 'normal');
+if (state.mode === 'flashcards') renderFlashcard();
+else if (state.mode === 'quiz') renderQuiz();
+else if (state.mode === 'wordguess') renderWordGuess();
+else if (state.mode === 'imagematch') renderImageMatch();
+});
+on('btnPopAiRefresh', 'click', function() {
+closeShufflePopover();
+generateCustomDeck(state.deckName, true);
+});
+
+on('btnOpenSearch', 'click', function() {
+stopCountdown();
+updateApiSettingsUI();
+updateRewardSettingsUI();
+openModal('settingsModal');
+});
+on('btnCloseSettings', 'click', function() { closeModal('settingsModal'); startCountdown(); });
+
+on('modalDeckFilter', 'input', function(e) {
+var q = String(e.target.value || '').trim().toLowerCase();
+var res = el('modalFilterResults');
+if (!q) { res.classList.add('hidden'); res.innerHTML = ''; return; }
+var matches = state.deck.filter(function(c) { return c.word.toLowerCase().indexOf(q) !== -1 || c.meaning.toLowerCase().indexOf(q) !== -1; });
+res.classList.remove('hidden');
+res.innerHTML = matches.length
+? matches.map(function(c) { return '<div class="px-3 py-2 rounded-xl bg-[#f8f6ff] border border-[#eae2ff] flex justify-between text-xs font-bold"><span class="text-[#1e1b4b]">' + escapeHtml(c.word) + '</span><span class="text-[#6c2bd9]">' + escapeHtml(c.meaning) + '</span></div>'; }).join('')
+: '<p class="text-xs font-bold text-[#64748b] px-2">Sonuç bulunamadı</p>';
+});
+
+on('btnOpenLibrary', 'click', function() {
+stopCountdown();
+state.libConfirmClearAll = false;
+renderLibrary();
+openModal('libraryModal');
+});
+on('btnCloseLibrary', 'click', function() {
+state.libConfirmClearAll = false;
+closeModal('libraryModal');
+startCountdown();
+});
+on('btnLibToggleAll', 'click', function() {
+var keys = Object.keys(state.knownLibrary).filter(function(k) { return state.knownLibrary[k] && Object.keys(state.knownLibrary[k]).length > 0; });
+var allOpen = keys.every(function(k) { return !!state.libExpandedTopics[k]; });
+keys.forEach(function(k) { state.libExpandedTopics[k] = !allOpen; });
+renderLibrary();
+});
+on('btnLibClearAll', 'click', function() {
+if (!state.libConfirmClearAll) {
+state.libConfirmClearAll = true;
+renderLibrary();
+return;
+}
+state.knownLibrary = {};
+state.libExpandedTopics = {};
+state.libConfirmClearAll = false;
+saveKnownLibrary();
+updateHeader();
+renderLibrary();
+showToast('🗑️ Tüm kayıtlar temizlendi', 'normal');
+});
+
+on('btnTimerToggle', 'click', function() {
+state.timed = !state.timed;
+el('btnTimerToggle').classList.toggle('active-purple', state.timed);
+showToast(state.timed ? '⏱️ Süreli Mod Açık (3.0s)' : '⏱️ Normal Mod (Süresiz)', 'normal');
+startCountdown();
+});
+
+on('btnOpenGames', 'click', function() { stopCountdown(); openModal('gameMenuModal'); });
+on('btnCloseGameMenu', 'click', function() { closeModal('gameMenuModal'); startCountdown(); });
+document.querySelectorAll('.game-mode-btn').forEach(function(btn) {
+btn.addEventListener('click', function() {
+closeModal('gameMenuModal');
+setMode(btn.dataset.mode);
+});
+});
+
+on('btnSwipeLeft', 'click', function() { triggerCardSwipe('left'); });
+on('btnSwipeRight', 'click', function() { triggerCardSwipe('right'); });
+on('btnFlipAction', 'click', function() {
+state.flipped = !state.flipped;
+el('cardFlipper').classList.toggle('is-flipped', state.flipped);
+SoundEngine.playFlip();
+});
+on('btnReplayFront', 'click', function(e) { e.stopPropagation(); SpeechEngine.speak(getCurrentCard().word, false); });
+on('btnReplayBack', 'click', function(e) { e.stopPropagation(); SpeechEngine.speak(getCurrentCard().word, false); });
+on('cardExampleBox', 'click', function(e) {
+e.stopPropagation();
+var c = getCurrentCard();
+if (c && c.example) SpeechEngine.speak(c.example, true);
+});
+on('btnQuizReplay', 'click', function() { SpeechEngine.speak(getCurrentCard().word, false); });
+on('btnWgReplay', 'click', function() { SpeechEngine.speak(getCurrentCard().word, false); });
+on('btnImgReplay', 'click', function() { SpeechEngine.speak(getCurrentCard().word, false); });
+
+on('btnWgHint', 'click', function() {
+var c = state.deck[state.index % state.deck.length];
+var hidden = getGuessTarget(c).replace(/[^A-Z]/g, '').split('').filter(function(l) { return state.wgRevealed.indexOf(l) === -1; });
+if (!hidden.length) return;
+SoundEngine.playHint();
+handleGuessLetter(hidden[Math.floor(Math.random() * hidden.length)]);
+});
+on('btnWgShuffleAction', 'click', function(e) { e.stopPropagation(); openShufflePopover(el('btnWgShuffleAction')); });
+on('btnWgComplete', 'click', function() {
+stopCountdown();
+SoundEngine.playWrong();
+recordAttempt(state.deck[state.index % state.deck.length], 'wrong');
+});
+
+on('btnRewardPopupWatch', 'click', playRandomRewardVideo);
+on('btnRewardPopupSummary', 'click', function() { closeModal('rewardPopupOverlay'); openSummaryModal(); });
+on('btnCloseSummary', 'click', function() { closeModal('summaryModal'); setMode(state.mode); });
+on('btnSummaryWatchReward', 'click', playRandomRewardVideo);
+on('btnSummaryRestart', 'click', function() { closeModal('summaryModal'); setMode(state.mode); });
+on('btnSummaryGames', 'click', function() { closeModal('summaryModal'); openModal('gameMenuModal'); });
+on('btnRestartAfterFail', 'click', function() { closeModal('gameOverModal'); setMode(state.mode); });
+on('btnGamesAfterFail', 'click', function() { closeModal('gameOverModal'); openModal('gameMenuModal'); });
+
+on('btnCloseRewardPlayer', 'click', function() { closeRewardPlayer(true); });
+var rv = el('rewardVideo');
+if (rv) {
+rv.addEventListener('ended', function() { closeRewardPlayer(true); });
+rv.addEventListener('webkitendfullscreen', function() { closeRewardPlayer(true); });
+}
+
+document.querySelectorAll('.quick-topic-chip').forEach(function(chip) {
+chip.addEventListener('click', function() { el('aiTopicInput').value = chip.dataset.topic || ''; });
+});
+on('aiSearchForm', 'submit', function(e) {
+e.preventDefault();
+var topic = String(el('aiTopicInput').value || '').trim();
+if (!topic) { showToast('Bir konu yaz veya çip seç', 'normal'); return; }
+generateCustomDeck(topic, false);
+});
+
+on('btnToggleApiSection', 'click', function() {
+el('apiSectionBody').classList.toggle('hidden');
+updateApiSettingsUI();
+});
+on('btnSaveApiKey', 'click', function() {
+var val = String(el('inputGeminiKey').value || '').trim();
+if (!val) { showToast('Geçerli bir anahtar gir', 'wrong'); return; }
+safeSetLS(LS_API_KEY, val);
+updateApiSettingsUI();
+SoundEngine.playSuccess();
+showToast('🔑 API anahtarı kaydedildi', 'ok');
+});
+on('btnDeleteApiKey', 'click', function() {
+safeRemoveLS(LS_API_KEY);
+updateApiSettingsUI();
+showToast('🗑️ API anahtarı silindi', 'normal');
+});
+on('btnToggleAiImages', 'click', function() {
+var cur = safeGetLS(LS_AI_IMAGES) !== 'false';
+safeSetLS(LS_AI_IMAGES, cur ? 'false' : 'true');
+updateApiSettingsUI();
+showToast(!cur ? '✨ AI Görseller Açık' : 'AI Görseller Kapalı', 'normal');
+});
+on('btnClearAiImageCache', 'click', function() {
+ImageMatchPipeline.clearCache().then(function() {
+updateApiSettingsUI();
+showToast('🧹 Önbellek temizlendi', 'normal');
+});
+});
+
+on('btnToggleReward', 'click', function() {
+if (isRewardEnabled()) {
+safeSetLS(LS_REWARD_ENABLED, 'false');
+updateRewardSettingsUI();
+showToast('🎁 Ödül sistemi kapatıldı', 'normal');
+} else {
+el('rewardPinError').classList.add('hidden');
+el('inputRewardPin').value = '';
+openModal('passwordModal');
+setTimeout(function() { el('inputRewardPin').focus(); }, 100);
+}
+});
+function submitPin() {
+var entered = String(el('inputRewardPin').value || '').trim();
+var expected = safeGetLS(LS_REWARD_PIN) || DEFAULT_PIN;
+if (entered === expected) {
+safeSetLS(LS_REWARD_ENABLED, 'true');
+closeModal('passwordModal');
+SoundEngine.playSuccess();
+updateRewardSettingsUI();
+showToast('🎁 Ödül sistemi açıldı!', 'ok');
+} else {
+SoundEngine.playWrong();
+el('rewardPinError').classList.remove('hidden');
+var card = el('passwordCard');
+card.classList.remove('animate-shake');
+void card.offsetWidth;
+card.classList.add('animate-shake');
+}
+}
+on('btnSubmitPassword', 'click', submitPin);
+on('inputRewardPin', 'keydown', function(e) {
+if (e.key === 'Enter') { e.preventDefault(); submitPin(); }
+});
+on('btnCancelPassword', 'click', function() { closeModal('passwordModal'); });
+
+on('textareaRewardLinks', 'input', function(e) {
+var parsed = parseRewardEntries(e.target.value);
+el('rewardSavedInfo').textContent = parsed.valid.length + ' geçerli video algılandı';
+el('rewardShareWarning').classList.toggle('hidden', !parsed.hasShareWarning);
+});
+on('btnSaveRewardLinks', 'click', function() {
+var raw = el('textareaRewardLinks').value || '';
+safeSetLS(LS_REWARD_LINKS, raw);
+updateRewardSettingsUI();
+var parsed = parseRewardEntries(raw);
+SoundEngine.playSuccess();
+showToast('🎁 ' + parsed.valid.length + ' geçerli video kaydedildi!', 'ok');
+});
+
+document.addEventListener('keydown', function(e) {
+if (e.key === 'Escape' && el('rewardPlayerOverlay').classList.contains('is-open')) {
+closeRewardPlayer(true);
+return;
+}
+if (state.mode === 'wordguess' && !state.locked && /^[a-zA-Z]$/.test(e.key)) {
+var anyModal = document.querySelector('.modal-overlay.is-open');
+if (!anyModal) {
+SoundEngine.playKeyTap();
+handleGuessLetter(e.key.toUpperCase());
+}
+}
+});
+
+// Boot App cleanly
+buildKeyboard();
+updateApiSettingsUI();
+updateRewardSettingsUI();
+updateHeader();
+renderFlashcard();
+});
+</script>
+</body>
+</html>
